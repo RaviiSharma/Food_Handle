@@ -212,7 +212,7 @@ export default function MenuPage() {
 
       <header className="topbar">
         <Link to="/" className="brand">
-          🍽️ Food Center
+          🍽️ G.VEG
         </Link>
 
         <nav>
@@ -324,7 +324,7 @@ export default function MenuPage() {
                   : category}
               </strong>
 
-              <span className="gap-2">
+              <span>
                 {visibleItems.length}{" "}
                 {visibleItems.length === 1
                   ? "item"

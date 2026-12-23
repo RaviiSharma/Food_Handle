@@ -4,13 +4,13 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import api from "../api.js";
 
 const RESTAURANT = {
-  name: "Food Center",
+  name: "G.VEG",
   address: "Dhanbad",
   phone: "9102901737",
 };
 
 const money = (value) => `₹${Number(value).toFixed(2)}`;
-const shortId = (id) => `#${id.slice(-6).toUpperCase()}`;
+const tableLabel = (number) => (number ? `Table ${number}` : "Guest");
 
 export default function InvoicePage() {
   // orderId: new bill. invoiceId: existing bill.
@@ -149,27 +149,40 @@ export default function InvoicePage() {
 
       {!loading && !invoice && orders.length > 0 && (
         <section className="bill-card no-print">
-          <h2>Orders to include</h2>
-          <p>Untick any order that belongs to a different customer.</p>
-          {orders.map((order) => (
-            <label className="bill-order" key={order._id}>
-              <input
-                type="checkbox"
-                checked={selected.includes(order._id)}
-                disabled={order.status !== "completed" || order._id === orderId}
-                onChange={(e) =>
-                  setSelected((current) =>
-                    e.target.checked ? [...current, order._id] : current.filter((id) => id !== order._id),
-                  )
-                }
-              />
-              {shortId(order._id)} · {order.items.map((item) => `${item.name} × ${item.quantity}`).join(", ")} ·{" "}
-              {money(order.totalAmount)}
-              {order.status !== "completed" && ` (${order.status}, not completed)`}
-            </label>
-          ))}
+          <h2>🍽️ Orders to include</h2>
+          <p className="bill-hint">Untick any order that belongs to a different customer.</p>
+          {orders.map((order) => {
+            const checked = selected.includes(order._id);
+            return (
+              <label className={`bill-order${checked ? " is-picked" : ""}`} key={order._id}>
+                <input
+                  type="checkbox"
+                  checked={checked}
+                  disabled={order.status !== "completed" || order._id === orderId}
+                  onChange={(e) =>
+                    setSelected((current) =>
+                      e.target.checked ? [...current, order._id] : current.filter((id) => id !== order._id),
+                    )
+                  }
+                />
+                <span className="bill-order-body">
+                  <span className="bill-order-top">
+                    <span className="bill-tag">{tableLabel(order.tableNumber)}</span>
+                    <small>{new Date(order.createdAt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}</small>
+                    <strong>{money(order.totalAmount)}</strong>
+                  </span>
+                  <span className="bill-order-items">
+                    {order.items.map((item) => `${item.name} × ${item.quantity}`).join(", ")}
+                  </span>
+                  {order.status !== "completed" && (
+                    <span className="bill-warn">Not completed yet ({order.status})</span>
+                  )}
+                </span>
+              </label>
+            );
+          })}
           {pending.length > 0 && (
-            <p className="bill-error">
+            <p className="bill-note">
               This table has unfinished orders. Complete them first if they belong on the same bill.
             </p>
           )}
@@ -189,7 +202,7 @@ export default function InvoicePage() {
             <br />
             Date: {new Date(invoice.createdAt).toLocaleString("en-IN")}
             <br />
-            Table: {invoice.tableNumber || "No table"}
+            {tableLabel(invoice.tableNumber)}
           </p>
           <table className="bill-table">
             <thead>
@@ -228,48 +241,64 @@ export default function InvoicePage() {
 
       {!loading && !locked && (invoice || orders.length > 0) && (
         <form className="bill-card bill-form no-print" onSubmit={save}>
-          <h2>{invoice ? "Update GST or payment" : "Bill details"}</h2>
+          <h2>🧾 {invoice ? "Update GST or payment" : "Bill details"}</h2>
 
-          <label>
-            GST % (leave empty for no GST)
-            <input type="number" min="0" max="28" step="0.01" value={form.gstRate}
-              onChange={(e) => change("gstRate", e.target.value)} />
-          </label>
+          <fieldset>
+            <legend>GST</legend>
+            <div className="bill-chips">
+              {["", "5", "18"].map((value) => (
+                <button type="button" key={value || "none"} aria-pressed={form.gstRate === value}
+                  className={form.gstRate === value ? "is-active" : ""}
+                  onClick={() => change("gstRate", value)}>
+                  {value ? `${value}%` : "No GST"}
+                </button>
+              ))}
+              <input type="number" min="0" max="28" step="0.01" placeholder="Other %" aria-label="GST percent"
+                value={form.gstRate} onChange={(e) => change("gstRate", e.target.value)} />
+            </div>
+            {rate > 0 && (
+              <input maxLength={15} placeholder="GSTIN" aria-label="GSTIN"
+                value={form.gstin} onChange={(e) => change("gstin", e.target.value)} />
+            )}
+          </fieldset>
 
-          {rate > 0 && (
-            <label>
-              GSTIN
-              <input maxLength={15} value={form.gstin} onChange={(e) => change("gstin", e.target.value)} />
-            </label>
-          )}
-
-          <label>
-            Payment status
-            <select value={form.paymentStatus}
-              onChange={(e) => setForm((current) => ({ ...current, paymentStatus: e.target.value, paymentMethod: "" }))}>
-              <option value="unpaid">Unpaid</option>
-              <option value="paid">Paid</option>
-            </select>
-          </label>
+          <fieldset>
+            <legend>Payment status</legend>
+            <div className="bill-choices">
+              {[["unpaid", "⏳", "Unpaid"], ["paid", "✅", "Paid"]].map(([value, icon, text]) => (
+                <label key={value}>
+                  <input type="radio" name="paymentStatus" value={value} checked={form.paymentStatus === value}
+                    onChange={() => setForm((current) => ({ ...current, paymentStatus: value, paymentMethod: "" }))} />
+                  <span>{icon} {text}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
 
           {form.paymentStatus === "paid" && (
-            <label>
-              Payment method
-              <select required value={form.paymentMethod} onChange={(e) => change("paymentMethod", e.target.value)}>
-                <option value="">Select...</option>
-                <option value="cash">Cash</option>
-                <option value="upi">UPI</option>
-              </select>
-            </label>
+            <fieldset>
+              <legend>Paid by</legend>
+              <div className="bill-choices">
+                {[["cash", "💵", "Cash"], ["upi", "📱", "UPI"]].map(([value, icon, text]) => (
+                  <label key={value}>
+                    <input type="radio" name="paymentMethod" value={value} required
+                      checked={form.paymentMethod === value} onChange={() => change("paymentMethod", value)} />
+                    <span>{icon} {text}</span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
           )}
 
           {!invoice && (
-            <p>
-              Subtotal {money(draftSubtotal)} + GST {money(draftGst)} = <strong>{money(draftSubtotal + draftGst)}</strong>
-            </p>
+            <div className="bill-summary">
+              <p><span>Subtotal</span><span>{money(draftSubtotal)}</span></p>
+              {rate > 0 && <p><span>GST ({rate}%)</span><span>{money(draftGst)}</span></p>}
+              <p className="bill-grand"><span>To pay</span><span>{money(draftSubtotal + draftGst)}</span></p>
+            </div>
           )}
 
-          <button type="submit" disabled={saving}>
+          <button type="submit" className="bill-submit" disabled={saving}>
             {saving ? "Saving..." : invoice ? "Save changes" : "Generate Bill"}
           </button>
         </form>

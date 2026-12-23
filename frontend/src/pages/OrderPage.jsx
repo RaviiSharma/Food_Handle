@@ -115,7 +115,7 @@ export default function OrderPage() {
           to="/"
           className="brand"
         >
-          🍽️ Food Center
+          🍽️ G.VEG
         </Link>
 
         <Link

@@ -116,7 +116,7 @@ export default function OrderStatusPage() {
     <div className="site">
       <header className="topbar">
         <Link to="/menu" className="brand">
-          🍽️ Food Center
+          🍽️ G.VEG
         </Link>
 
         <nav>

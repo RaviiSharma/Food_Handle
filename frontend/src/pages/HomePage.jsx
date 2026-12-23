@@ -62,7 +62,7 @@ export default function HomePage() {
           to="/"
           className="brand"
         >
-          🍽️ Food Center
+          🍽️ G.VEG
         </Link>
 
         <nav>
@@ -84,7 +84,7 @@ export default function HomePage() {
         <section className="home-hero">
           <div className="home-hero-content">
             <span className="eyebrow">
-              Welcome to Food Center
+              Welcome to G.VEG
             </span>
 
             <h1>
@@ -166,7 +166,7 @@ export default function HomePage() {
       ========================================= */}
 
       <footer>
-        © {new Date().getFullYear()} Food Center
+        © {new Date().getFullYear()} G.VEG
       </footer>
     </div>
   );

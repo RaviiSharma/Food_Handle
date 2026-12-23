@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 
 import api from "../api.js";
+import StatusPicker from "../components/StatusPicker.jsx";
 
 // ======================================================
 // CONSTANTS
@@ -208,7 +209,7 @@ export default function AdminDashboard() {
           <div className="brand-icon">🍽️</div>
 
           <div>
-            <strong>Food Center</strong>
+            <strong>G.VEG</strong>
             <span>Admin Panel</span>
           </div>
 
@@ -304,7 +305,7 @@ export default function AdminDashboard() {
               {isActive("/admin/qr") && "Table QR Codes"}
             </h1>
 
-            <p>Manage your Food Center</p>
+            <p>Manage your G.VEG</p>
           </div>
 
           <div className="admin-top-actions">
@@ -496,19 +497,19 @@ function OrdersSection({ orders, setOrders, setError }) {
           <p>Manage incoming restaurant orders.</p>
         </div>
 
-        <select
-          value={filter}
-          onChange={(e) => setFilter(e.target.value)}
-          className="filter-select"
-        >
-          <option value="all">All Orders</option>
-
-          {ORDER_STATUSES.map((status) => (
-            <option key={status} value={status}>
+        <div className="filter-chips" role="group" aria-label="Filter orders">
+          {["all", ...ORDER_STATUSES].map((status) => (
+            <button
+              type="button"
+              key={status}
+              className={filter === status ? "is-active" : ""}
+              aria-pressed={filter === status}
+              onClick={() => setFilter(status)}
+            >
               {capitalize(status)}
-            </option>
+            </button>
           ))}
-        </select>
+        </div>
       </div>
 
       {/* ==========================================
@@ -576,18 +577,12 @@ function OrdersSection({ orders, setOrders, setError }) {
                     </Link>
                   )}
 
-                  <select
-                    disabled={Boolean(order.invoiceId)}
+                  <StatusPicker
                     value={order.status}
-                    onChange={(e) => updateStatus(order._id, e.target.value)}
-                    className={`status-select status-${order.status}`}
-                  >
-                    {ORDER_STATUSES.map((status) => (
-                      <option key={status} value={status}>
-                        {capitalize(status)}
-                      </option>
-                    ))}
-                  </select>
+                    title={order.tableNumber ? `Table ${order.tableNumber}` : "Guest"}
+                    disabled={Boolean(order.invoiceId)}
+                    onChange={(status) => updateStatus(order._id, status)}
+                  />
 
                   {!order.invoiceId && (
                     <button
@@ -1094,7 +1089,7 @@ function QRCodeSection({ setError }) {
 
     link.href = dataUrl;
 
-    link.download = `food-center-table-${tableNumber}.png`;
+    link.download = `g-veg-table-${tableNumber}.png`;
 
     document.body.appendChild(link);
 

@@ -218,7 +218,7 @@ export default function AdminSetup() {
           <div style={styles.logo}>🍽️</div>
 
           <h1 style={styles.title}>
-            Food Center
+            G.VEG
           </h1>
 
           <p style={styles.subtitle}>
@@ -243,7 +243,7 @@ export default function AdminSetup() {
         <div style={styles.logo}>🍽️</div>
 
         <h1 style={styles.title}>
-          Food Center
+          G.VEG
         </h1>
 
         <p style={styles.subtitle}>
@@ -408,7 +408,7 @@ const styles = {
     padding: "24px",
     boxSizing: "border-box",
     background:
-      "linear-gradient(135deg, #f7f7f8 0%, #ececef 100%)",
+      "linear-gradient(135deg, #8d0801 0%, #d62828 100%)",
     fontFamily:
       "Inter, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
   },
@@ -432,7 +432,7 @@ const styles = {
     borderRadius: "15px",
     display: "grid",
     placeItems: "center",
-    background: "#111113",
+    background: "#c1121f",
     color: "#ffffff",
     fontSize: "27px",
   },
@@ -440,7 +440,7 @@ const styles = {
   title: {
     margin: 0,
     textAlign: "center",
-    color: "#111113",
+    color: "#c1121f",
     fontSize: "26px",
     fontWeight: 800,
     letterSpacing: "-0.6px",
@@ -554,7 +554,7 @@ const styles = {
     minHeight: "47px",
     border: 0,
     borderRadius: "9px",
-    background: "#111113",
+    background: "#c1121f",
     color: "#ffffff",
     fontSize: "14px",
     fontWeight: 750,
@@ -576,7 +576,7 @@ const styles = {
     height: "22px",
     margin: "22px auto 0",
     border: "3px solid #e5e5e7",
-    borderTopColor: "#111113",
+    borderTopColor: "#c1121f",
     borderRadius: "50%",
   },
 };

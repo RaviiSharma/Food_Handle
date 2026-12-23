@@ -41,7 +41,7 @@ async function nextInvoiceNumber() {
     { $inc: { value: 1 } },
     { new: true, upsert: true },
   );
-  return `FC-${year}-${String(counter.value).padStart(4, "0")}`;
+  return `GV-${year}-${String(counter.value).padStart(4, "0")}`;
 }
 
 // POST /api/orders/:id/invoice

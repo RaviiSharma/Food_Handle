@@ -1,4 +1,4 @@
-# Food Center - MERN QR Menu
+# G.VEG - MERN QR Menu
 
 Architecture:
 - Frontend: React + Vite (deploy on Vercel)

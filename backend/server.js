@@ -82,7 +82,7 @@ app.use(
 app.get("/", (req, res) => {
   res.json({
     ok: true,
-    service: "Food Center API",
+    service: "G.VEG API",
   });
 });
 
