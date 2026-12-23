@@ -3877,3 +3877,85 @@ footer {
   .bill-page { max-width: none; padding: 0; }
   .bill-print { border: 0; margin: 0; }
 }
+
+/* =========================================================
+   RESPONSIVE POLISH (keep last so it overrides rules above)
+   ========================================================= */
+.search-icon { display: none; }
+.menu-result-info > div { display: flex; align-items: baseline; gap: 8px; }
+.menu-result-info > div span { color: var(--muted); font-size: 13px; }
+.topbar nav a, .brand, .bill-btn { white-space: nowrap; }
+.menu-header { background: linear-gradient(135deg, #111113, #2b2b30); }
+.food-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); }
+.category-bar { position: sticky; top: 68px; z-index: 40; margin-bottom: 8px; padding: 10px 1px; background: var(--bg); }
+.floating-cart { bottom: calc(14px + env(safe-area-inset-bottom)); }
+.order-status-steps li { position: relative; min-width: 0; }
+.order-status-steps li + li::before { content: ""; position: absolute; top: 6px; right: calc(50% + 11px); width: calc(100% - 18px); height: 2px; background: #ddd; }
+.order-status-steps li.is-complete + li.is-complete::before { background: var(--success); }
+.order-status-title { margin: 4px 0 0; font-size: 28px; }
+.admin-main { min-width: 0; }
+.order-actions { flex-wrap: wrap; justify-content: flex-end; }
+.order-number { font-size: 17px; }
+
+/* Tablets: sidebar becomes a slide-out menu */
+@media (max-width: 1024px) {
+  .admin-sidebar { transform: translateX(-100%); transition: transform 0.25s ease; }
+  .admin-sidebar.sidebar-open { transform: translateX(0); }
+  .sidebar-close { display: block; }
+  .sidebar-overlay { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.45); z-index: 90; }
+  .admin-main { margin-left: 0; width: 100%; }
+  .mobile-menu-btn { display: grid; place-items: center; width: 42px; height: 42px; border: 1px solid #ddd; border-radius: 9px; background: #fff; font-size: 20px; }
+}
+
+/* Large tablets and desktops: orders side by side */
+@media (min-width: 1280px) {
+  .orders-list { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+}
+
+@media (max-width: 1100px) {
+  .qr-generator { flex-direction: column; align-items: stretch; }
+}
+
+@media (max-width: 700px) {
+  .category-bar { top: 60px; }
+  .food-image { height: 200px; }
+  .order-card-header { flex-direction: row; align-items: center; flex-wrap: wrap; }
+  .order-actions .bill-btn { flex: 1 1 100%; justify-content: center; height: 42px; }
+  /* stops iPhones zooming in on tap */
+  input, select, textarea, .search-box input, .form-field input, .form-field select, .form-field textarea { font-size: 16px; }
+  .order-controls > button, .quantity button { min-width: 38px; min-height: 38px; }
+}
+
+@media (max-width: 420px) {
+  .topbar { padding: 0 10px; gap: 6px; }
+  .topbar .brand { gap: 4px; font-size: 14px; }
+  .topbar nav { gap: 0; }
+  .topbar nav a { padding: 8px 6px; font-size: 11.5px; }
+  .order-status-card { padding-left: 10px; padding-right: 10px; }
+  .order-status-steps { font-size: 10px; }
+  .bill-page { padding: 10px; }
+  .bill-card { padding: 14px; }
+  .bill-table { font-size: 12px; }
+  .admin-content { padding-left: 12px; padding-right: 12px; }
+  .food-form-card, .qr-generator { padding: 14px; }
+}
+
+@media (max-width: 340px) {
+  .topbar .brand { font-size: 12px; }
+  .topbar nav a { padding: 8px 4px; font-size: 11px; }
+  .qr-grid { grid-template-columns: 1fr; }
+}
+
+/* A zero page margin removes the browser's date, title and URL from the printout */
+@page { margin: 0; }
+@media print {
+  .bill-page { padding: 12mm; }
+}
+
+/* QR printing: only the codes, with their own margin */
+@media print {
+  .admin-sidebar, .admin-topbar, .qr-header, .qr-generator, .qr-result-header, .qr-download { display: none !important; }
+  .admin-main { margin-left: 0; width: 100%; }
+  .admin-content { padding: 10mm; }
+  .qr-admin-card { break-inside: avoid; }
+}

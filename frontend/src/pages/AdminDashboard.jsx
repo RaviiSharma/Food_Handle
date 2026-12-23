@@ -530,19 +530,12 @@ function OrdersSection({ orders, setOrders, setError }) {
               <div className="order-card-header">
                 <div>
                   <span className="order-number">
-                    #{order._id.slice(-6).toUpperCase()}
+                    {order.tableNumber ? `Table ${order.tableNumber}` : "Guest"}
                   </span>
 
                   <span className="order-date">
                     {new Date(order.createdAt).toLocaleString()}
                   </span>
-                </div>
-
-                <div className="order-table">
-                  🪑{" "}
-                  {order.tableNumber
-                    ? `Table ${order.tableNumber}`
-                    : "No Table"}
                 </div>
               </div>
 

@@ -324,7 +324,7 @@ export default function MenuPage() {
                   : category}
               </strong>
 
-              <span>
+              <span className="gap-2">
                 {visibleItems.length}{" "}
                 {visibleItems.length === 1
                   ? "item"
