@@ -2,6 +2,7 @@ import { Router } from "express";
 
 import {
   createOrder,
+  getTrackedOrder,
   getOrders,
   getOrder,
   updateOrderStatus,
@@ -22,6 +23,12 @@ const router = Router();
 router.post(
   "/",
   createOrder
+);
+
+// Customer checks order status using its private tracking token
+router.get(
+  "/track",
+  getTrackedOrder
 );
 
 // ======================================================

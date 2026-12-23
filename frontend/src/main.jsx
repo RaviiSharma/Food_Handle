@@ -13,6 +13,7 @@ import "./styles.css";
 import HomePage from "./pages/HomePage.jsx";
 import MenuPage from "./pages/MenuPage.jsx";
 import OrderPage from "./pages/OrderPage.jsx";
+import OrderStatusPage from "./pages/OrderStatusPage.jsx";
 import AdminLogin from "./pages/AdminLogin.jsx";
 import AdminSetup from "./pages/AdminSetup.jsx";
 import AdminDashboard from "./pages/AdminDashboard.jsx";
@@ -176,6 +177,11 @@ function App() {
       <Route
         path="/order"
         element={<OrderPage />}
+      />
+
+      <Route
+        path="/order/status"
+        element={<OrderStatusPage />}
       />
 
       {/* ==================================================

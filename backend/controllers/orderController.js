@@ -1,3 +1,4 @@
+import { createHash, randomBytes } from "node:crypto";
 import mongoose from "mongoose";
 import Order from "../models/Order.js";
 import MenuItem from "../models/MenuItem.js";
@@ -36,6 +37,12 @@ function validationError(res, message, field = null) {
     message,
     ...(field && { field }),
   });
+}
+
+function hashTrackingToken(token) {
+  return createHash("sha256")
+    .update(token)
+    .digest("hex");
 }
 
 
@@ -307,17 +314,22 @@ export async function createOrder(req, res) {
     // CREATE ORDER
     // ==================================================
 
+    const trackingToken = randomBytes(32).toString("hex");
     const order = await Order.create({
       tableNumber,
       items: normalizedItems,
       totalAmount,
+      trackingTokenHash: hashTrackingToken(trackingToken),
     });
 
+    const orderData = order.toObject();
+    delete orderData.trackingTokenHash;
 
     return res.status(201).json({
       success: true,
       message: `Order placed successfully for Table ${tableNumber}.`,
-      data: order,
+      data: orderData,
+      trackingToken,
     });
 
   } catch (error) {
@@ -339,6 +351,60 @@ export async function createOrder(req, res) {
       success: false,
       message:
         "Unable to place your order right now. Please try again later.",
+    });
+  }
+}
+
+
+// ======================================================
+// GET CUSTOMER ORDER STATUS
+// GET /api/orders/track
+// ======================================================
+
+export async function getTrackedOrder(req, res) {
+  try {
+    const trackingToken = req.get("X-Order-Tracking-Token");
+
+    if (
+      typeof trackingToken !== "string" ||
+      !/^[a-f0-9]{64}$/i.test(trackingToken)
+    ) {
+      return res.status(404).json({
+        success: false,
+        message: "Order not found.",
+      });
+    }
+
+    const order = await Order.findOne({
+      trackingTokenHash: hashTrackingToken(trackingToken),
+    })
+      .select("status tableNumber createdAt updatedAt")
+      .lean();
+
+    if (!order) {
+      return res.status(404).json({
+        success: false,
+        message: "Order not found.",
+      });
+    }
+
+    res.set("Cache-Control", "no-store");
+
+    return res.status(200).json({
+      success: true,
+      data: {
+        status: order.status,
+        tableNumber: order.tableNumber,
+        createdAt: order.createdAt,
+        updatedAt: order.updatedAt,
+      },
+    });
+  } catch (error) {
+    console.error("GET CUSTOMER ORDER STATUS ERROR:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to load order status right now. Please try again.",
     });
   }
 }

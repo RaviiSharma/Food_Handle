@@ -27,12 +27,8 @@ export default function OrderPage() {
   const [error, setError] =
     useState("");
 
-  const [success, setSuccess] =
-    useState("");
-
   async function placeOrder() {
     setError("");
-    setSuccess("");
 
     if (cartItems.length === 0) {
       setError(
@@ -82,12 +78,21 @@ export default function OrderPage() {
           orderData
         );
 
-      clearCart();
+      const trackingToken = response.data?.trackingToken;
 
-      setSuccess(
-        response.data?.message ||
-          "Order placed successfully."
+      if (!trackingToken) {
+        throw new Error(
+          "Order tracking information was not received."
+        );
+      }
+
+      localStorage.setItem(
+        "foodCenterOrderTrackingToken",
+        trackingToken
       );
+
+      clearCart();
+      navigate("/order/status");
 
     } catch (error) {
 
@@ -104,43 +109,6 @@ export default function OrderPage() {
     } finally {
       setPlacing(false);
     }
-  }
-
-  if (success) {
-    return (
-      <div className="success-page">
-
-        <div className="success-card">
-
-          <div className="success-icon">
-            ✓
-          </div>
-
-          <h1>
-            Order Confirmed!
-          </h1>
-
-          <p>
-            {success}
-          </p>
-
-          {tableNumber && (
-            <strong>
-              Table {tableNumber}
-            </strong>
-          )}
-
-          <Link
-            to="/menu"
-            className="primary-btn"
-          >
-            Order More Food
-          </Link>
-
-        </div>
-
-      </div>
-    );
   }
 
   return (

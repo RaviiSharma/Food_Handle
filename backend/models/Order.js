@@ -15,6 +15,13 @@ const orderSchema = new mongoose.Schema({
     type: String,
     enum: ["new", "accepted", "preparing", "ready", "completed", "cancelled"],
     default: "new"
+  },
+  trackingTokenHash: {
+    type: String,
+    required: true,
+    unique: true,
+    sparse: true,
+    select: false
   }
 }, { timestamps: true });
 

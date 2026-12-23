@@ -59,6 +59,7 @@ app.use(
     allowedHeaders: [
       "Content-Type",
       "Authorization",
+      "X-Order-Tracking-Token",
     ],
   }),
 );

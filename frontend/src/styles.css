@@ -1494,6 +1494,119 @@ footer {
 }
 
 /* =========================================================
+   ORDER STATUS
+   ========================================================= */
+
+.order-status-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.order-status-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.order-status-label {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.order-status-title {
+  margin: 5px 0 0;
+  font-size: 28px;
+  text-transform: capitalize;
+}
+
+.order-status-title.is-cancelled {
+  color: #b42318;
+}
+
+.order-table-badge {
+  padding: 7px 11px;
+  background: #f3f3f2;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.order-status-message {
+  margin: 14px 0 20px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.order-status-steps {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+  margin: 0 0 20px;
+  padding: 0;
+  list-style: none;
+}
+
+.order-status-steps li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  color: var(--muted);
+  font-size: 11px;
+  text-align: center;
+}
+
+.order-status-dot {
+  width: 14px;
+  height: 14px;
+  border: 2px solid #d5d5d2;
+  border-radius: 50%;
+  background: white;
+}
+
+.order-status-steps li.is-complete {
+  color: var(--black);
+  font-weight: 700;
+}
+
+.order-status-steps li.is-complete .order-status-dot {
+  border-color: var(--black);
+  background: var(--black);
+}
+
+.order-cancelled-note,
+.order-status-warning {
+  padding: 12px;
+  border-radius: 10px;
+  background: #fff1f0;
+  color: #b42318;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.order-status-warning {
+  margin: 0 0 12px;
+}
+
+.order-status-refresh {
+  margin: 0 0 18px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.order-status-card .primary-btn {
+  align-self: flex-start;
+  background: var(--black);
+  color: white;
+  border-color: var(--black);
+}
+
+/* =========================================================
    MOBILE NAV
    ========================================================= */
 
@@ -1741,6 +1854,10 @@ footer {
 
   .success-card {
     padding: 35px 20px;
+  }
+
+  .order-status-steps li {
+    font-size: 10px;
   }
 }
 

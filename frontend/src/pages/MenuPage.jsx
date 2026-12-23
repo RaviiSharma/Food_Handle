@@ -223,6 +223,14 @@ export default function MenuPage() {
           <Link to="/order">
             My Order
           </Link>
+
+          {localStorage.getItem(
+            "foodCenterOrderTrackingToken",
+          ) && (
+            <Link to="/order/status">
+              Track Order
+            </Link>
+          )}
         </nav>
       </header>
 
