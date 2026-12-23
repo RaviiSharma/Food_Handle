@@ -63,21 +63,15 @@ export async function createOrder(req, res) {
     // TABLE NUMBER
     // ==================================================
 
-    if (
-      tableNumber === undefined ||
-      tableNumber === null ||
-      tableNumber === ""
-    ) {
-      return validationError(
-        res,
-        "Table number is required.",
-        "tableNumber"
-      );
-    }
+    // Optional: the checkout page sends null when it is left empty
+    const hasTable =
+      tableNumber !== undefined &&
+      tableNumber !== null &&
+      tableNumber !== "";
 
 
     // Strict number validation
-    if (typeof tableNumber !== "number") {
+    if (hasTable && typeof tableNumber !== "number") {
       return validationError(
         res,
         "Table number must be a number.",
@@ -86,7 +80,7 @@ export async function createOrder(req, res) {
     }
 
 
-    if (!Number.isInteger(tableNumber)) {
+    if (hasTable && !Number.isInteger(tableNumber)) {
       return validationError(
         res,
         "Table number must be a whole number.",
@@ -96,8 +90,9 @@ export async function createOrder(req, res) {
 
 
     if (
-      tableNumber < MIN_TABLE_NUMBER ||
-      tableNumber > MAX_TABLE_NUMBER
+      hasTable &&
+      (tableNumber < MIN_TABLE_NUMBER ||
+        tableNumber > MAX_TABLE_NUMBER)
     ) {
       return validationError(
         res,
@@ -315,8 +310,9 @@ export async function createOrder(req, res) {
     // ==================================================
 
     const trackingToken = randomBytes(32).toString("hex");
+
     const order = await Order.create({
-      tableNumber,
+      tableNumber: hasTable ? tableNumber : null,
       items: normalizedItems,
       totalAmount,
       trackingTokenHash: hashTrackingToken(trackingToken),
@@ -325,9 +321,12 @@ export async function createOrder(req, res) {
     const orderData = order.toObject();
     delete orderData.trackingTokenHash;
 
+
     return res.status(201).json({
       success: true,
-      message: `Order placed successfully for Table ${tableNumber}.`,
+      message: hasTable
+        ? `Order placed successfully for Table ${tableNumber}.`
+        : "Order placed successfully.",
       data: orderData,
       trackingToken,
     });
@@ -545,8 +544,9 @@ export async function updateOrderStatus(req, res) {
     // ----------------------------------------------
 
     const order =
-      await Order.findByIdAndUpdate(
-        id,
+      await Order.findOneAndUpdate(
+        // billed orders are locked
+        { _id: id, invoiceId: null },
         {
           status,
         },
@@ -558,6 +558,13 @@ export async function updateOrderStatus(req, res) {
 
 
     if (!order) {
+      if (await Order.exists({ _id: id })) {
+        return res.status(409).json({
+          success: false,
+          message: "This order is already billed and cannot be changed.",
+        });
+      }
+
       return res.status(404).json({
         success: false,
         message: "Order not found.",
@@ -619,10 +626,17 @@ export async function deleteOrder(req, res) {
 
 
     const order =
-      await Order.findByIdAndDelete(id);
+      await Order.findOneAndDelete({ _id: id, invoiceId: null });
 
 
     if (!order) {
+      if (await Order.exists({ _id: id })) {
+        return res.status(409).json({
+          success: false,
+          message: "This order is already billed and cannot be deleted.",
+        });
+      }
+
       return res.status(404).json({
         success: false,
         message: "Order not found.",

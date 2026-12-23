@@ -17,6 +17,7 @@ import OrderStatusPage from "./pages/OrderStatusPage.jsx";
 import AdminLogin from "./pages/AdminLogin.jsx";
 import AdminSetup from "./pages/AdminSetup.jsx";
 import AdminDashboard from "./pages/AdminDashboard.jsx";
+import InvoicePage from "./pages/InvoicePage.jsx";
 
 import { CartProvider } from "./context/CartContext.jsx";
 import api from "./api.js";
@@ -148,6 +149,13 @@ function ProtectedAdmin() {
 }
 
 
+function RequireAdmin({ children }) {
+  return localStorage.getItem("adminToken")
+    ? children
+    : <Navigate to="/admin/login" replace />;
+}
+
+
 // ======================================================
 // APP
 // ======================================================
@@ -180,7 +188,7 @@ function App() {
       />
 
       <Route
-        path="/order/status"
+        path="/order-status"
         element={<OrderStatusPage />}
       />
 
@@ -210,6 +218,20 @@ function App() {
             replace
           />
         }
+      />
+
+      {/* ==================================================
+          BILLS (ADMIN)
+      ================================================== */}
+
+      <Route
+        path="/admin/bill/:orderId"
+        element={<RequireAdmin><InvoicePage /></RequireAdmin>}
+      />
+
+      <Route
+        path="/admin/invoice/:invoiceId"
+        element={<RequireAdmin><InvoicePage /></RequireAdmin>}
       />
 
       {/* ==================================================

@@ -78,21 +78,16 @@ export default function OrderPage() {
           orderData
         );
 
-      const trackingToken = response.data?.trackingToken;
-
-      if (!trackingToken) {
-        throw new Error(
-          "Order tracking information was not received."
+      if (response.data?.trackingToken) {
+        localStorage.setItem(
+          "foodCenterOrderTrackingToken",
+          response.data.trackingToken
         );
       }
 
-      localStorage.setItem(
-        "foodCenterOrderTrackingToken",
-        trackingToken
-      );
-
       clearCart();
-      navigate("/order/status");
+
+      navigate("/order-status");
 
     } catch (error) {
 

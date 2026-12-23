@@ -1494,119 +1494,6 @@ footer {
 }
 
 /* =========================================================
-   ORDER STATUS
-   ========================================================= */
-
-.order-status-card {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-}
-
-.order-status-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.order-status-label {
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 700;
-  text-transform: uppercase;
-}
-
-.order-status-title {
-  margin: 5px 0 0;
-  font-size: 28px;
-  text-transform: capitalize;
-}
-
-.order-status-title.is-cancelled {
-  color: #b42318;
-}
-
-.order-table-badge {
-  padding: 7px 11px;
-  background: #f3f3f2;
-  border-radius: 999px;
-  font-size: 12px;
-  font-weight: 700;
-  white-space: nowrap;
-}
-
-.order-status-message {
-  margin: 14px 0 20px;
-  color: var(--muted);
-  line-height: 1.5;
-}
-
-.order-status-steps {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 4px;
-  margin: 0 0 20px;
-  padding: 0;
-  list-style: none;
-}
-
-.order-status-steps li {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 7px;
-  color: var(--muted);
-  font-size: 11px;
-  text-align: center;
-}
-
-.order-status-dot {
-  width: 14px;
-  height: 14px;
-  border: 2px solid #d5d5d2;
-  border-radius: 50%;
-  background: white;
-}
-
-.order-status-steps li.is-complete {
-  color: var(--black);
-  font-weight: 700;
-}
-
-.order-status-steps li.is-complete .order-status-dot {
-  border-color: var(--black);
-  background: var(--black);
-}
-
-.order-cancelled-note,
-.order-status-warning {
-  padding: 12px;
-  border-radius: 10px;
-  background: #fff1f0;
-  color: #b42318;
-  font-size: 13px;
-  line-height: 1.5;
-}
-
-.order-status-warning {
-  margin: 0 0 12px;
-}
-
-.order-status-refresh {
-  margin: 0 0 18px;
-  color: var(--muted);
-  font-size: 12px;
-}
-
-.order-status-card .primary-btn {
-  align-self: flex-start;
-  background: var(--black);
-  color: white;
-  border-color: var(--black);
-}
-
-/* =========================================================
    MOBILE NAV
    ========================================================= */
 
@@ -1854,10 +1741,6 @@ footer {
 
   .success-card {
     padding: 35px 20px;
-  }
-
-  .order-status-steps li {
-    font-size: 10px;
   }
 }
 
@@ -3953,4 +3836,44 @@ footer {
   .admin-login-spinner {
     animation: none;
   }
+}
+/* Order tracking */
+.order-status-card { text-align: center; }
+.order-status-header { display: flex; justify-content: space-between; align-items: center; gap: 12px; text-align: left; }
+.order-status-label { font-size: 13px; color: #777; }
+.order-status-title.is-cancelled { color: #dc2626; }
+.order-status-steps { list-style: none; display: flex; justify-content: space-between; gap: 4px; padding: 0; margin: 24px 0; font-size: 12px; color: #999; }
+.order-status-steps li { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.order-status-steps li.is-complete { color: var(--success); font-weight: 600; }
+.order-status-dot { width: 14px; height: 14px; border-radius: 50%; background: currentColor; }
+.order-cancelled-note, .order-status-warning { margin: 16px 0; color: #b45309; }
+.order-status-refresh { font-size: 13px; color: #777; }
+.order-status-card .primary-btn { margin-top: 12px; background: var(--black); color: white; border-color: var(--black); }
+.order-status-card .loader { margin: 0 auto 12px; }
+
+/* Bills */
+.bill-btn { height: 38px; display: inline-flex; align-items: center; padding: 0 14px; border-radius: 9px; background: #111113; color: white; font-weight: 700; text-decoration: none; }
+.bill-page { max-width: 640px; margin: 0 auto; padding: 16px; }
+.bill-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+.bill-card { background: white; border: 1px solid #e5e5e5; border-radius: 12px; padding: 20px; margin-bottom: 16px; }
+.bill-bar button, .bill-form button { padding: 10px 16px; border: 0; border-radius: 9px; background: #111113; color: white; font-weight: 700; cursor: pointer; }
+.bill-bar button:disabled, .bill-form button:disabled { opacity: 0.4; cursor: not-allowed; }
+.bill-form { display: flex; flex-direction: column; gap: 12px; }
+.bill-form label { display: flex; flex-direction: column; gap: 4px; }
+.bill-form input, .bill-form select { padding: 9px; border: 1px solid #ccc; border-radius: 8px; }
+.bill-order { display: flex; gap: 8px; margin: 8px 0; }
+.bill-error { color: #b91c1c; }
+.bill-head { text-align: center; border-bottom: 1px dashed #999; margin-bottom: 12px; }
+.bill-head p { margin: 2px 0; }
+.bill-table { width: 100%; border-collapse: collapse; }
+.bill-table th, .bill-table td { padding: 6px 4px; border-bottom: 1px solid #eee; text-align: right; }
+.bill-table th:first-child, .bill-table td:first-child { text-align: left; }
+.bill-totals p { display: flex; justify-content: space-between; margin: 6px 0; }
+.bill-grand { font-size: 18px; font-weight: 800; border-top: 1px dashed #999; padding-top: 8px; }
+.bill-thanks { text-align: center; }
+@media print {
+  .no-print { display: none !important; }
+  body { background: white; }
+  .bill-page { max-width: none; padding: 0; }
+  .bill-print { border: 0; margin: 0; }
 }

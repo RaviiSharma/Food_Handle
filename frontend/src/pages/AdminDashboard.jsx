@@ -570,7 +570,21 @@ function OrdersSection({ orders, setOrders, setError }) {
                 </div>
 
                 <div className="order-actions">
+                  {(order.invoiceId || order.status === "completed") && (
+                    <Link
+                      className="bill-btn"
+                      to={
+                        order.invoiceId
+                          ? `/admin/invoice/${order.invoiceId}`
+                          : `/admin/bill/${order._id}`
+                      }
+                    >
+                      {order.invoiceId ? "View Bill" : "Generate Bill"}
+                    </Link>
+                  )}
+
                   <select
+                    disabled={Boolean(order.invoiceId)}
                     value={order.status}
                     onChange={(e) => updateStatus(order._id, e.target.value)}
                     className={`status-select status-${order.status}`}
@@ -582,12 +596,14 @@ function OrdersSection({ orders, setOrders, setError }) {
                     ))}
                   </select>
 
-                  <button
-                    className="delete-order-btn"
-                    onClick={() => deleteOrder(order._id)}
-                  >
-                    Delete
-                  </button>
+                  {!order.invoiceId && (
+                    <button
+                      className="delete-order-btn"
+                      onClick={() => deleteOrder(order._id)}
+                    >
+                      Delete
+                    </button>
+                  )}
                 </div>
               </div>
             </article>

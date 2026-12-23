@@ -16,13 +16,10 @@ const orderSchema = new mongoose.Schema({
     enum: ["new", "accepted", "preparing", "ready", "completed", "cancelled"],
     default: "new"
   },
-  trackingTokenHash: {
-    type: String,
-    required: true,
-    unique: true,
-    sparse: true,
-    select: false
-  }
+  // Set once the order is on a bill
+  invoiceId: { type: mongoose.Schema.Types.ObjectId, ref: "Invoice", default: null },
+  // SHA-256 hash of the customer's private tracking token
+  trackingTokenHash: { type: String, select: false, index: true }
 }, { timestamps: true });
 
 export default mongoose.model("Order", orderSchema);

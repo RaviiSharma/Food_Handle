@@ -43,6 +43,7 @@ export default function OrderStatusPage() {
           headers: {
             "X-Order-Tracking-Token": trackingToken,
           },
+          timeout: 10000,
         });
 
         const trackedOrder = response.data?.data;
@@ -68,8 +69,9 @@ export default function OrderStatusPage() {
       } catch (requestError) {
         if (active) {
           if (requestError.response?.status === 404) {
+            setOrder(null);
             setError(
-              "We couldn't find this order. Please place a new order from the menu.",
+              "We couldn't find this order. Please speak with restaurant staff.",
             );
             stopPolling = true;
           } else {
@@ -203,9 +205,11 @@ export default function OrderStatusPage() {
               </p>
             )}
 
-            <p className="order-status-refresh">
-              This page checks for updates automatically every 5 seconds.
-            </p>
+            {!["completed", "cancelled"].includes(order.status) && (
+              <p className="order-status-refresh">
+                This page checks for updates automatically every 5 seconds.
+              </p>
+            )}
 
             <Link to="/menu" className="primary-btn">
               Order More Food

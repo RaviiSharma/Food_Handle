@@ -8,6 +8,7 @@ import menuRoutes from "./routes/menuRoutes.js";
 import orderRoutes from "./routes/orderRoutes.js";
 import authRoutes from "./routes/authRoutes.js";
 import tableRoutes from "./routes/tableRoutes.js";
+import invoiceRoutes from "./routes/invoiceRoutes.js";
 
 import { seedAdmin } from "./controllers/authController.js";
 
@@ -93,6 +94,7 @@ app.use("/api/auth", authRoutes);
 app.use("/api/menu", menuRoutes);
 app.use("/api/orders", orderRoutes);
 app.use("/api/tables", tableRoutes);
+app.use("/api/invoices", invoiceRoutes);
 
 // ======================================================
 // 404

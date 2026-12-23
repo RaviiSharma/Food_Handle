@@ -2,16 +2,18 @@ import { Router } from "express";
 
 import {
   createOrder,
-  getTrackedOrder,
   getOrders,
   getOrder,
   updateOrderStatus,
   deleteOrder,
+  getTrackedOrder,
 } from "../controllers/orderController.js";
 
 import {
   requireAdmin,
 } from "../middleware/authMiddleware.js";
+
+import { createInvoice } from "../controllers/invoiceController.js";
 
 const router = Router();
 
@@ -25,7 +27,7 @@ router.post(
   createOrder
 );
 
-// Customer checks order status using its private tracking token
+// Customer checks their own order (must stay above "/:id")
 router.get(
   "/track",
   getTrackedOrder
@@ -54,6 +56,13 @@ router.patch(
   "/:id/status",
   requireAdmin,
   updateOrderStatus
+);
+
+// Generate bill for completed order(s)
+router.post(
+  "/:id/invoice",
+  requireAdmin,
+  createInvoice
 );
 
 // Delete order
