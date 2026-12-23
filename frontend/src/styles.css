@@ -4073,3 +4073,10 @@ footer {
 .search-box .clear-search { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); width: 36px; height: 36px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: var(--food-soft); color: var(--food-dark); font-size: 22px; line-height: 1; }
 .menu-result-info { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; margin: 4px 0 10px; }
 .menu-result-info > span { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+
+/* Same clear (×) button on the admin search */
+.search-box.admin-search { flex: 1 1 220px; max-width: 320px; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; position: relative; }
+.search-box.admin-search::before { content: none; }
+.search-box.admin-search .menu-search { width: 100%; padding-right: 48px; }
+.search-box.admin-search .menu-search::-webkit-search-cancel-button { display: none; }
+@media (max-width: 700px) { .search-box.admin-search { max-width: none; flex-basis: auto; width: 100%; } }

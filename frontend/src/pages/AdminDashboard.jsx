@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 
 import api from "../api.js";
 import StatusPicker from "../components/StatusPicker.jsx";
+import { thumb } from "../utils/image.js";
 
 // ======================================================
 // CONSTANTS
@@ -952,13 +953,25 @@ function MenuSection({ items, setItems, setError }) {
           <span>{items.length} items</span>
         </div>
 
-        <input
-          className="menu-search"
-          type="search"
-          placeholder="Search food..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
+        <div className="search-box admin-search">
+          <input
+            className="menu-search"
+            type="search"
+            placeholder="Search food..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+          {search && (
+            <button
+              type="button"
+              className="clear-search"
+              onClick={() => setSearch("")}
+              aria-label="Clear search"
+            >
+              ×
+            </button>
+          )}
+        </div>
       </div>
 
       {filteredItems.length === 0 ? (
@@ -975,7 +988,7 @@ function MenuSection({ items, setItems, setError }) {
             <article className="admin-menu-card" key={item._id}>
               <div className="menu-item-preview">
                 {item.image ? (
-                  <img src={item.image} alt={item.name} />
+                  <img src={thumb(item.image, 200)} loading="lazy" alt={item.name} />
                 ) : (
                   <span>🍽️</span>
                 )}

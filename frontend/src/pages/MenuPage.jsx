@@ -3,6 +3,18 @@ import { Link, useSearchParams } from "react-router-dom";
 
 import api from "../api.js";
 import { useCart } from "../context/CartContext.jsx";
+import { thumb } from "../utils/image.js";
+
+const MENU_CACHE_KEY = "gvegMenuCache";
+
+function readCachedMenu() {
+  try {
+    const cached = JSON.parse(localStorage.getItem(MENU_CACHE_KEY));
+    return Array.isArray(cached) ? cached : [];
+  } catch {
+    return [];
+  }
+}
 
 export default function MenuPage() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -18,10 +30,11 @@ export default function MenuPage() {
     setTableNumber,
   } = useCart();
 
-  const [menu, setMenu] = useState([]);
+  const [menu, setMenu] = useState(readCachedMenu);
   const [category, setCategory] = useState(categoryFromUrl || "All");
   const [search, setSearch] = useState("");
-  const [loading, setLoading] = useState(true);
+  // Show the saved menu at once; only a first visit has to wait
+  const [loading, setLoading] = useState(() => readCachedMenu().length === 0);
   const [error, setError] = useState("");
 
   // ==========================================
@@ -64,6 +77,11 @@ export default function MenuPage() {
 
         if (mounted) {
           setMenu(data);
+          try {
+            localStorage.setItem(MENU_CACHE_KEY, JSON.stringify(data));
+          } catch {
+            // storage full or blocked: the menu still works
+          }
           setError("");
         }
       } catch (error) {
@@ -85,8 +103,8 @@ export default function MenuPage() {
     loadMenu(true);
 
     const interval = setInterval(() => {
-      loadMenu(false);
-    }, 5000);
+      if (!document.hidden) loadMenu(false);
+    }, 60000);
 
     return () => {
       mounted = false;
@@ -198,6 +216,7 @@ export default function MenuPage() {
       <div className="loading-page">
         <div className="loader" />
         <p>Loading menu...</p>
+        <p>The first visit can take up to a minute.</p>
       </div>
     );
   }
@@ -384,7 +403,7 @@ export default function MenuPage() {
                   <div className="food-image">
                     {item.image ? (
                       <img
-                        src={item.image}
+                        src={thumb(item.image)}
                         alt={item.name}
                         loading="lazy"
                         decoding="async"

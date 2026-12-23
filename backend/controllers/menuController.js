@@ -20,6 +20,7 @@ const ALLOWED_CATEGORIES = [
   "South Indian",
   "Pizza & Burger",
   "Snacks",
+  "Fast Food",
   "Ice Cream",
   "Drinks",
 ];

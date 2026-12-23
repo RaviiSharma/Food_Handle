@@ -14,6 +14,15 @@ import { seedAdmin } from "./controllers/authController.js";
 
 const app = express();
 
+// Behind a hosting proxy (Render): read the visitor's address from it
+app.set("trust proxy", 1);
+app.disable("x-powered-by");
+app.use((req, res, next) => {
+  res.set("X-Content-Type-Options", "nosniff");
+  res.set("X-Frame-Options", "DENY");
+  next();
+});
+
 // ======================================================
 // CORS
 // ======================================================

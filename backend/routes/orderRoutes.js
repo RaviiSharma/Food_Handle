@@ -14,6 +14,14 @@ import {
 } from "../middleware/authMiddleware.js";
 
 import { createInvoice } from "../controllers/invoiceController.js";
+import { rateLimit } from "../middleware/rateLimit.js";
+
+// Generous, because all tables may share the restaurant's Wi-Fi address
+const orderLimit = rateLimit({
+  windowMs: 10 * 60 * 1000,
+  max: 100,
+  message: "Too many orders from this network. Please ask the staff.",
+});
 
 const router = Router();
 
@@ -24,6 +32,7 @@ const router = Router();
 // Customer creates order
 router.post(
   "/",
+  orderLimit,
   createOrder
 );
 

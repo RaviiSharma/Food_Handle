@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { Suspense, lazy, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
   BrowserRouter,
@@ -14,10 +14,12 @@ import HomePage from "./pages/HomePage.jsx";
 import MenuPage from "./pages/MenuPage.jsx";
 import OrderPage from "./pages/OrderPage.jsx";
 import OrderStatusPage from "./pages/OrderStatusPage.jsx";
-import AdminLogin from "./pages/AdminLogin.jsx";
-import AdminSetup from "./pages/AdminSetup.jsx";
-import AdminDashboard from "./pages/AdminDashboard.jsx";
-import InvoicePage from "./pages/InvoicePage.jsx";
+
+// Admin screens load only when opened, so customers download less
+const AdminLogin = lazy(() => import("./pages/AdminLogin.jsx"));
+const AdminSetup = lazy(() => import("./pages/AdminSetup.jsx"));
+const AdminDashboard = lazy(() => import("./pages/AdminDashboard.jsx"));
+const InvoicePage = lazy(() => import("./pages/InvoicePage.jsx"));
 
 import { CartProvider } from "./context/CartContext.jsx";
 import api from "./api.js";
@@ -162,6 +164,7 @@ function RequireAdmin({ children }) {
 
 function App() {
   return (
+    <Suspense fallback={<div className="loading-page"><div className="loader" /></div>}>
     <Routes>
 
       {/* ==================================================
@@ -258,6 +261,7 @@ function App() {
       />
 
     </Routes>
+    </Suspense>
   );
 }
 
