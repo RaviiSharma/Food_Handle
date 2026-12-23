@@ -4,6 +4,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import api from "../api.js";
 import StatusPicker from "../components/StatusPicker.jsx";
 import { thumb } from "../utils/image.js";
+import OrderHistory from "./OrderHistory.jsx";
 
 // ======================================================
 // CONSTANTS
@@ -243,6 +244,18 @@ export default function AdminDashboard() {
           </Link>
 
           <Link
+            to="/admin/history"
+            className={
+              isActive("/admin/history")
+                ? "admin-nav-item active"
+                : "admin-nav-item"
+            }
+          >
+            <span>📋</span>
+            <span>Order History</span>
+          </Link>
+
+          <Link
             to="/admin/menu"
             className={
               isActive("/admin/menu")
@@ -301,6 +314,8 @@ export default function AdminDashboard() {
             <h1>
               {isActive("/admin/orders") && "Orders"}
 
+              {isActive("/admin/history") && "Order History"}
+
               {isActive("/admin/menu") && "Menu Management"}
 
               {isActive("/admin/qr") && "Table QR Codes"}
@@ -348,6 +363,10 @@ export default function AdminDashboard() {
               setOrders={setOrders}
               setError={setError}
             />
+          )}
+
+          {location.pathname === "/admin/history" && (
+            <OrderHistory items={items} />
           )}
 
           {location.pathname === "/admin/menu" && (

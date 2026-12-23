@@ -45,6 +45,77 @@ function hashTrackingToken(token) {
     .digest("hex");
 }
 
+function escapeRegex(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function parsePositiveInteger(value, name, defaultValue, maximum) {
+  if (value === undefined) {
+    return { value: defaultValue };
+  }
+
+  if (
+    typeof value !== "string" ||
+    !/^[1-9]\d*$/.test(value)
+  ) {
+    return { error: `${name} must be a positive whole number.` };
+  }
+
+  const parsed = Number(value);
+
+  if (!Number.isSafeInteger(parsed) || parsed > maximum) {
+    return { error: `${name} cannot exceed ${maximum}.` };
+  }
+
+  return { value: parsed };
+}
+
+function parsePrice(value, name) {
+  if (value === undefined || value === "") {
+    return { value: undefined };
+  }
+
+  if (typeof value !== "string") {
+    return { error: `${name} must be a valid number.` };
+  }
+
+  const parsed = Number(value);
+
+  if (!Number.isFinite(parsed) || parsed < 0) {
+    return { error: `${name} must be a non-negative number.` };
+  }
+
+  return { value: parsed };
+}
+
+function parseIstDate(value, endOfDay = false) {
+  if (
+    typeof value !== "string" ||
+    !/^\d{4}-\d{2}-\d{2}$/.test(value)
+  ) {
+    return null;
+  }
+
+  const [year, month, day] = value.split("-").map(Number);
+  const calendarDate = new Date(0);
+  calendarDate.setUTCHours(0, 0, 0, 0);
+  calendarDate.setUTCFullYear(year, month - 1, day);
+
+  if (
+    calendarDate.getUTCFullYear() !== year ||
+    calendarDate.getUTCMonth() !== month - 1 ||
+    calendarDate.getUTCDate() !== day
+  ) {
+    return null;
+  }
+
+  const istMidnight = calendarDate.getTime() - 330 * 60 * 1000;
+
+  return new Date(
+    istMidnight + (endOfDay ? 24 * 60 * 60 * 1000 - 1 : 0),
+  );
+}
+
 
 // ======================================================
 // CREATE ORDER
@@ -274,6 +345,7 @@ export async function createOrder(req, res) {
       normalizedItems.push({
         menuItem: dbItem._id,
         name: dbItem.name,
+        category: dbItem.category,
         price: dbItem.price,
         quantity: input.quantity,
       });
@@ -404,6 +476,280 @@ export async function getTrackedOrder(req, res) {
     return res.status(500).json({
       success: false,
       message: "Unable to load order status right now. Please try again.",
+    });
+  }
+}
+
+
+// ======================================================
+// GET COMPLETED ORDER HISTORY
+// GET /api/orders/history
+// ======================================================
+
+export async function getOrderHistory(req, res) {
+  try {
+    const {
+      search,
+      category,
+      minPrice: rawMinPrice,
+      maxPrice: rawMaxPrice,
+      fromDate,
+      toDate,
+      sort = "newest",
+      page: rawPage,
+      limit: rawLimit,
+      export: rawExport,
+    } = req.query;
+
+    if (
+      (search !== undefined && typeof search !== "string") ||
+      (category !== undefined && typeof category !== "string") ||
+      (fromDate !== undefined && typeof fromDate !== "string") ||
+      (toDate !== undefined && typeof toDate !== "string") ||
+      (sort !== undefined && typeof sort !== "string") ||
+      (rawExport !== undefined && typeof rawExport !== "string")
+    ) {
+      return validationError(res, "Invalid order history filters.");
+    }
+
+    const cleanSearch = (search || "").trim();
+
+    if (cleanSearch.length > 100) {
+      return validationError(res, "Search cannot exceed 100 characters.");
+    }
+
+    const cleanCategory = (category || "").trim();
+
+    if (cleanCategory.length > 50) {
+      return validationError(res, "Category cannot exceed 50 characters.");
+    }
+
+    const minPriceResult = parsePrice(rawMinPrice, "Minimum price");
+    const maxPriceResult = parsePrice(rawMaxPrice, "Maximum price");
+    const pageResult = parsePositiveInteger(rawPage, "Page", 1, 1000000);
+    const limitResult = parsePositiveInteger(rawLimit, "Limit", 20, 20);
+
+    for (const result of [
+      minPriceResult,
+      maxPriceResult,
+      pageResult,
+      limitResult,
+    ]) {
+      if (result.error) {
+        return validationError(res, result.error);
+      }
+    }
+
+    if (
+      minPriceResult.value !== undefined &&
+      maxPriceResult.value !== undefined &&
+      minPriceResult.value > maxPriceResult.value
+    ) {
+      return validationError(
+        res,
+        "Minimum price cannot be greater than maximum price.",
+      );
+    }
+
+    const validSorts = {
+      newest: { createdAt: -1, _id: -1 },
+      oldest: { createdAt: 1, _id: 1 },
+      name_asc: { orderName: 1, createdAt: -1, _id: -1 },
+      name_desc: { orderName: -1, createdAt: -1, _id: -1 },
+      price_asc: { "items.price": 1, createdAt: -1, _id: -1 },
+      price_desc: { "items.price": -1, createdAt: -1, _id: -1 },
+    };
+
+    if (!Object.prototype.hasOwnProperty.call(validSorts, sort)) {
+      return validationError(res, "Invalid order history sort option.");
+    }
+
+    let exportAll = false;
+
+    if (rawExport !== undefined) {
+      if (!["true", "false", "1", "0"].includes(rawExport)) {
+        return validationError(res, "Export must be true or false.");
+      }
+
+      exportAll = rawExport === "true" || rawExport === "1";
+    }
+
+    const from = fromDate ? parseIstDate(fromDate) : null;
+    const to = toDate ? parseIstDate(toDate, true) : null;
+
+    if (fromDate && !from) {
+      return validationError(res, "From date must be a valid date in YYYY-MM-DD format.");
+    }
+
+    if (toDate && !to) {
+      return validationError(res, "To date must be a valid date in YYYY-MM-DD format.");
+    }
+
+    if (from && to && from > to) {
+      return validationError(res, "From date cannot be after to date.");
+    }
+
+    const itemFilters = {};
+
+    if (cleanSearch) {
+      const searchRegex = escapeRegex(cleanSearch);
+      itemFilters.$or = [
+        { orderName: { $regex: searchRegex, $options: "i" } },
+        { itemName: { $regex: searchRegex, $options: "i" } },
+      ];
+    }
+
+    if (cleanCategory) {
+      itemFilters.resolvedCategory = cleanCategory;
+    }
+
+    if (minPriceResult.value !== undefined || maxPriceResult.value !== undefined) {
+      itemFilters["items.price"] = {};
+
+      if (minPriceResult.value !== undefined) {
+        itemFilters["items.price"].$gte = minPriceResult.value;
+      }
+
+      if (maxPriceResult.value !== undefined) {
+        itemFilters["items.price"].$lte = maxPriceResult.value;
+      }
+    }
+
+    if (from || to) {
+      itemFilters.createdAt = {};
+
+      if (from) {
+        itemFilters.createdAt.$gte = from;
+      }
+
+      if (to) {
+        itemFilters.createdAt.$lte = to;
+      }
+    }
+
+    const rowsPipeline = [
+      { $sort: validSorts[sort] },
+      ...(exportAll
+        ? []
+        : [
+            { $skip: (pageResult.value - 1) * limitResult.value },
+            { $limit: limitResult.value },
+          ]),
+      {
+        $project: {
+          _id: 0,
+          orderName: 1,
+          date: "$createdAt",
+          category: "$resolvedCategory",
+          price: "$items.price",
+          qty: "$items.quantity",
+          amount: "$lineAmount",
+        },
+      },
+    ];
+
+    const pipeline = [
+      { $match: { status: "completed" } },
+      { $unwind: "$items" },
+      {
+        $lookup: {
+          from: MenuItem.collection.name,
+          localField: "items.menuItem",
+          foreignField: "_id",
+          as: "menuItemData",
+        },
+      },
+      {
+        $addFields: {
+          itemName: {
+            $ifNull: [
+              "$items.name",
+              { $arrayElemAt: ["$menuItemData.name", 0] },
+            ],
+          },
+          orderName: {
+            $ifNull: [
+              "$orderName",
+              {
+                $ifNull: [
+                  "$items.name",
+                  { $arrayElemAt: ["$menuItemData.name", 0] },
+                ],
+              },
+            ],
+          },
+          resolvedCategory: {
+            $ifNull: [
+              "$items.category",
+              {
+                $ifNull: [
+                  { $arrayElemAt: ["$menuItemData.category", 0] },
+                  "Uncategorized",
+                ],
+              },
+            ],
+          },
+          lineAmount: {
+            $multiply: ["$items.price", "$items.quantity"],
+          },
+        },
+      },
+      ...(Object.keys(itemFilters).length
+        ? [{ $match: itemFilters }]
+        : []),
+      {
+        $facet: {
+          rows: rowsPipeline,
+          kpis: [
+            {
+              $group: {
+                _id: "$_id",
+                orderRevenue: { $sum: "$lineAmount" },
+              },
+            },
+            {
+              $group: {
+                _id: null,
+                totalRevenue: { $sum: "$orderRevenue" },
+                totalOrders: { $sum: 1 },
+              },
+            },
+            {
+              $project: {
+                _id: 0,
+                totalRevenue: 1,
+                totalOrders: 1,
+              },
+            },
+          ],
+          totalCount: [{ $count: "count" }],
+        },
+      },
+    ];
+
+    const [result] = await Order.aggregate(pipeline).allowDiskUse(true);
+    const totalCount = result?.totalCount?.[0]?.count || 0;
+
+    return res.status(200).json({
+      success: true,
+      data: {
+        rows: result?.rows || [],
+        kpis: result?.kpis?.[0] || {
+          totalRevenue: 0,
+          totalOrders: 0,
+        },
+        totalCount,
+        page: pageResult.value,
+        limit: limitResult.value,
+        totalPages: Math.ceil(totalCount / limitResult.value),
+      },
+    });
+  } catch (error) {
+    console.error("GET ORDER HISTORY ERROR:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to load order history right now. Please try again.",
     });
   }
 }

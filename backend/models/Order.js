@@ -3,6 +3,7 @@ import mongoose from "mongoose";
 const orderItemSchema = new mongoose.Schema({
   menuItem: { type: mongoose.Schema.Types.ObjectId, ref: "MenuItem" },
   name: String,
+  category: String,
   price: Number,
   quantity: { type: Number, min: 1 }
 }, { _id: false });
@@ -21,5 +22,7 @@ const orderSchema = new mongoose.Schema({
   // SHA-256 hash of the customer's private tracking token
   trackingTokenHash: { type: String, select: false, index: true }
 }, { timestamps: true });
+
+orderSchema.index({ status: 1, createdAt: -1 });
 
 export default mongoose.model("Order", orderSchema);

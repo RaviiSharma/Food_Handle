@@ -8,6 +8,7 @@ Architecture:
 - Orders: Customer can order with or without table number
 - Table QR: `/menu?table=8`
 - Admin can create/edit/delete menu items and manage order status
+- Admin order history: filter completed order items, review revenue/order KPIs, and export Excel or PDF reports
 
 ## Local setup
 

@@ -7,6 +7,7 @@ import {
   updateOrderStatus,
   deleteOrder,
   getTrackedOrder,
+  getOrderHistory,
 } from "../controllers/orderController.js";
 
 import {
@@ -51,6 +52,13 @@ router.get(
   "/",
   requireAdmin,
   getOrders
+);
+
+// Completed order history
+router.get(
+  "/history",
+  requireAdmin,
+  getOrderHistory
 );
 
 // Get single order
