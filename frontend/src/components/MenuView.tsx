@@ -1,0 +1,322 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useMemo, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import type { ApiEnvelope, MenuItem } from "@/types";
+import api, { getApiErrorMessage } from "@/lib/api";
+import { useCart } from "@/context/CartContext";
+import { RESTAURANT, STORAGE_KEYS } from "@/lib/constants";
+import { extractList, formatCurrency, thumb } from "@/lib/format";
+import { readJsonStorage, writeStorage } from "@/lib/storage";
+import AlertBanner from "./AlertBanner";
+import CustomerHeader from "./CustomerHeader";
+import EmptyState from "./EmptyState";
+import LoadingState from "./LoadingState";
+import QuantityStepper from "./QuantityStepper";
+
+export default function MenuView() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+
+  const qrTable = searchParams.get("table");
+  const categoryFromUrl = searchParams.get("category");
+
+  const { cartItems, totalItems, totalAmount, addItem, decreaseItem, setTableNumber } =
+    useCart();
+
+  const [menu, setMenu] = useState<MenuItem[]>([]);
+  const [category, setCategory] = useState(categoryFromUrl || "All");
+  const [search, setSearch] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [brokenImages, setBrokenImages] = useState<Set<string>>(() => new Set());
+
+  useEffect(() => {
+    const cached = readJsonStorage<MenuItem[]>(STORAGE_KEYS.MENU_CACHE, []);
+    if (Array.isArray(cached) && cached.length > 0) {
+      setMenu(cached);
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (qrTable) {
+      setTableNumber(qrTable);
+    }
+  }, [qrTable, setTableNumber]);
+
+  useEffect(() => {
+    setCategory(categoryFromUrl || "All");
+  }, [categoryFromUrl]);
+
+  useEffect(() => {
+    let active = true;
+
+    async function loadMenu(showLoader: boolean) {
+      try {
+        if (showLoader) setLoading((current) => current);
+        const response = await api.get<MenuItem[] | ApiEnvelope<MenuItem[]>>("/menu");
+        const data = extractList(response.data);
+        if (!active) return;
+        setMenu(data);
+        writeStorage(STORAGE_KEYS.MENU_CACHE, JSON.stringify(data));
+        setError("");
+      } catch (requestError) {
+        if (!active) return;
+        setError(
+          getApiErrorMessage(requestError, "Unable to load menu. Please try again."),
+        );
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+
+    void loadMenu(true);
+    const interval = window.setInterval(() => {
+      if (!document.hidden) void loadMenu(false);
+    }, 60_000);
+
+    return () => {
+      active = false;
+      window.clearInterval(interval);
+    };
+  }, []);
+
+  const categories = useMemo(() => {
+    const unique = [
+      ...new Set(menu.map((item) => item.category?.trim()).filter(Boolean)),
+    ];
+    return ["All", ...unique];
+  }, [menu]);
+
+  function handleCategoryChange(nextCategory: string) {
+    setCategory(nextCategory);
+    const params = new URLSearchParams();
+    if (qrTable) params.set("table", qrTable);
+    if (nextCategory !== "All") params.set("category", nextCategory);
+    const qs = params.toString();
+    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+  }
+
+  const visibleItems = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    return menu.filter((item) => {
+      const matchCategory = category === "All" || item.category === category;
+      const matchSearch =
+        !query ||
+        item.name.toLowerCase().includes(query) ||
+        (item.description ?? "").toLowerCase().includes(query);
+      return matchCategory && matchSearch;
+    });
+  }, [menu, category, search]);
+
+  const cartQuantityMap = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const item of cartItems) {
+      map.set(item._id, item.quantity);
+    }
+    return map;
+  }, [cartItems]);
+
+  if (loading) {
+    return (
+      <LoadingState
+        fullPage
+        title="Loading menu..."
+        description="The first visit can take up to a minute."
+      />
+    );
+  }
+
+  return (
+    <div className="site-shell">
+      <CustomerHeader active="menu" showTrackLink />
+
+      <div className="page-container">
+        <section className="menu-hero">
+          <div>
+            <span className="eyebrow">Our Menu</span>
+            <h1>{RESTAURANT.tagline}</h1>
+            <p className="menu-hero-sub">
+              Handcrafted vegetarian & specialty dishes prepared fresh to order.
+            </p>
+            {qrTable && (
+              <div className="table-pill">
+                <span aria-hidden="true">🪑</span> Table {qrTable}
+              </div>
+            )}
+          </div>
+
+          <Link href="/order" className="hero-cart-btn">
+            <span aria-hidden="true">🛒</span>
+            <span>Cart</span>
+            {totalItems > 0 && (
+              <span className="cart-count-pill tabular">{totalItems}</span>
+            )}
+          </Link>
+        </section>
+
+        <main id="main-content" className="menu-main">
+          <div className="search-wrap">
+            <span className="search-glyph" aria-hidden="true">⌕</span>
+            <input
+              type="search"
+              className="search-input"
+              aria-label="Search menu"
+              placeholder="Search food..."
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              autoComplete="off"
+            />
+            {search && (
+              <button
+                type="button"
+                className="search-clear"
+                aria-label="Clear search"
+                onClick={() => setSearch("")}
+              >
+                ×
+              </button>
+            )}
+          </div>
+
+          <div className="category-bar" role="group" aria-label="Menu categories">
+            {categories.map((cat) => (
+              <button
+                key={cat}
+                type="button"
+                className={`chip${category === cat ? " is-active" : ""}`}
+                aria-pressed={category === cat}
+                onClick={() => handleCategoryChange(cat)}
+              >
+                {cat}
+              </button>
+            ))}
+          </div>
+
+          {error && (
+            <div style={{ marginBlockEnd: 14 }}>
+              <AlertBanner message={error} onDismiss={() => setError("")} />
+            </div>
+          )}
+
+          {!error && (
+            <div className="menu-meta">
+              <div>
+                <strong>{category === "All" ? "All Items" : category}</strong>
+                <span className="tabular">
+                  {visibleItems.length}{" "}
+                  {visibleItems.length === 1 ? "item" : "items"}
+                </span>
+              </div>
+              {search && <span>Search: &ldquo;{search}&rdquo;</span>}
+            </div>
+          )}
+
+          {visibleItems.length === 0 ? (
+            <EmptyState
+              icon="🍽️"
+              title="No food found"
+              description={
+                search
+                  ? `No food found for "${search}".`
+                  : `No items available in ${category}.`
+              }
+              action={
+                (search || category !== "All") && (
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={() => {
+                      setSearch("");
+                      handleCategoryChange("All");
+                    }}
+                  >
+                    View All Food
+                  </button>
+                )
+              }
+            />
+          ) : (
+            <div className="food-grid">
+              {visibleItems.map((item) => {
+                const quantity = cartQuantityMap.get(item._id) ?? 0;
+                const safeImg = brokenImages.has(item._id)
+                  ? ""
+                  : thumb(item.image);
+
+                return (
+                  <article key={item._id} className="food-card">
+                    <div className="food-media">
+                      {safeImg ? (
+                        <img
+                          src={safeImg}
+                          alt={item.name}
+                          loading="lazy"
+                          decoding="async"
+                          onError={() =>
+                            setBrokenImages((current) => {
+                              const next = new Set(current);
+                              next.add(item._id);
+                              return next;
+                            })
+                          }
+                        />
+                      ) : (
+                        <span aria-hidden="true">🍽️</span>
+                      )}
+                    </div>
+
+                    <div className="food-body">
+                      <span className="category-tag">{item.category}</span>
+                      <h3>{item.name}</h3>
+                      <p>{item.description || "Freshly prepared."}</p>
+
+                      <div className="food-footer">
+                        <strong className="price-tag tabular">
+                          {formatCurrency(item.price)}
+                        </strong>
+
+                        {quantity === 0 ? (
+                          <button
+                            type="button"
+                            className="btn btn-primary"
+                            onClick={() => addItem(item)}
+                          >
+                            + Add
+                          </button>
+                        ) : (
+                          <QuantityStepper
+                            name={item.name}
+                            quantity={quantity}
+                            onDecrease={() => decreaseItem(item)}
+                            onIncrease={() => addItem(item)}
+                          />
+                        )}
+                      </div>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </main>
+      </div>
+
+      {totalItems > 0 && (
+        <Link href="/order" className="floating-cart">
+          <span className="floating-cart-meta tabular">
+            <span aria-hidden="true">🛒</span>
+            <span>
+              {totalItems} {totalItems === 1 ? "item" : "items"} •{" "}
+              {formatCurrency(totalAmount)}
+            </span>
+          </span>
+          <span className="floating-cart-cta">View Order →</span>
+        </Link>
+      )}
+    </div>
+  );
+}

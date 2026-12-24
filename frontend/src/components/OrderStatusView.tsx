@@ -1,0 +1,178 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import type { ApiEnvelope, TrackedOrder } from "@/types";
+import api, { getApiErrorStatus } from "@/lib/api";
+import { STATUS_META, STORAGE_KEYS, TRACKING_STEPS } from "@/lib/constants";
+import { capitalize, tableLabel } from "@/lib/format";
+import { readStorage } from "@/lib/storage";
+import AlertBanner from "./AlertBanner";
+import CustomerHeader from "./CustomerHeader";
+import LoadingState from "./LoadingState";
+
+export default function OrderStatusView() {
+  const [order, setOrder] = useState<TrackedOrder | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    const trackingToken = readStorage(STORAGE_KEYS.TRACKING_TOKEN);
+    let active = true;
+    let stopPolling = !trackingToken;
+    let timeoutId: number | undefined;
+
+    async function checkStatus() {
+      try {
+        const response = await api.get<ApiEnvelope<TrackedOrder>>("/orders/track", {
+          headers: {
+            "X-Order-Tracking-Token": trackingToken ?? "",
+          },
+          timeout: 10_000,
+        });
+
+        const tracked = response.data?.data;
+        if (!tracked || typeof tracked.status !== "string") {
+          throw new Error("Invalid order status response.");
+        }
+
+        if (active) {
+          setOrder(tracked);
+          setError("");
+        }
+
+        if (tracked.status === "completed" || tracked.status === "cancelled") {
+          stopPolling = true;
+        }
+      } catch (requestError) {
+        if (active) {
+          if (getApiErrorStatus(requestError) === 404) {
+            setOrder(null);
+            setError(
+              "We couldn't find this order. Please speak with restaurant staff.",
+            );
+            stopPolling = true;
+          } else {
+            setError("Couldn't refresh the order status. We'll keep trying.");
+          }
+        }
+      } finally {
+        if (active) {
+          setLoading(false);
+          if (!stopPolling) {
+            timeoutId = window.setTimeout(() => void checkStatus(), 5000);
+          }
+        }
+      }
+    }
+
+    if (trackingToken) {
+      void checkStatus();
+    } else {
+      setError("There is no saved order to track on this device.");
+      setLoading(false);
+    }
+
+    return () => {
+      active = false;
+      if (timeoutId !== undefined) window.clearTimeout(timeoutId);
+    };
+  }, []);
+
+  const currentStep = TRACKING_STEPS.findIndex(
+    (step) => step.value === order?.status,
+  );
+  const isCancelled = order?.status === "cancelled";
+  const meta = STATUS_META.find((item) => item.value === order?.status);
+
+  return (
+    <div className="site-shell">
+      <CustomerHeader active="status" backToMenu />
+
+      <main id="main-content" className="narrow-page">
+        <div className="page-heading">
+          <span className="eyebrow">Order tracking</span>
+          <h1>Your Order Status</h1>
+        </div>
+
+        {loading && !order && (
+          <section className="card">
+            <LoadingState title="Loading your order status..." />
+          </section>
+        )}
+
+        {error && !order && !loading && (
+          <section className="card status-card">
+            <p className="card-sub">{error}</p>
+            <Link href="/menu" className="btn btn-primary">
+              Back to Menu
+            </Link>
+          </section>
+        )}
+
+        {order && (
+          <section className="card status-card">
+            <div className="status-card-top">
+              <div>
+                <span className="status-card-label">Current status</span>
+                <h2 className={`status-card-title${isCancelled ? " is-cancelled" : ""}`}>
+                  <span role="status" aria-live="polite">
+                    {meta?.icon} {capitalize(order.status)}
+                  </span>
+                </h2>
+              </div>
+
+              {order.tableNumber && (
+                <span className="bill-tag">{tableLabel(order.tableNumber)}</span>
+              )}
+            </div>
+
+            <p className="card-sub">
+              {meta?.customerMessage ?? "Your order status has been updated."}
+            </p>
+
+            {!isCancelled ? (
+              <ol className="status-steps" aria-label="Order progress">
+                {TRACKING_STEPS.map((step, index) => (
+                  <li
+                    key={step.value}
+                    className={index <= currentStep ? "is-complete" : ""}
+                    aria-current={index === currentStep ? "step" : undefined}
+                  >
+                    <span className="status-dot" aria-hidden="true">
+                      ✓
+                    </span>
+                    <span>{step.label}</span>
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              <div style={{ marginBlock: 16 }}>
+                <AlertBanner
+                  variant="warning"
+                  message="Please speak with restaurant staff if you need help."
+                />
+              </div>
+            )}
+
+            {error && (
+              <div style={{ marginBlock: 14 }}>
+                <AlertBanner variant="warning" message={error} />
+              </div>
+            )}
+
+            {!["completed", "cancelled"].includes(order.status) && (
+              <p className="status-refresh-note">
+                This page checks for updates automatically every 5 seconds.
+              </p>
+            )}
+
+            <Link href="/menu" className="btn btn-primary btn-lg">
+              Order More Food
+            </Link>
+          </section>
+        )}
+      </main>
+    </div>
+  );
+}

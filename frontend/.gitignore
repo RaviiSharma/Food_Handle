@@ -1,9 +1,14 @@
-cat > frontend/.gitignore <<'EOF'
 node_modules/
+.next/
+out/
 dist/
+coverage/
 .env
 .env.local
 .env.development.local
 .env.test.local
 .env.production.local
-EOF
+*.tsbuildinfo
+next-env.d.ts
+playwright-report/
+test-results/
