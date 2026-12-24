@@ -5,6 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import type { ApiEnvelope, OrderHistoryResponse } from "@/types";
 import api, { getApiErrorMessage } from "@/lib/api";
 import {
+  CATEGORIES,
   HISTORY_SORT_OPTIONS,
   LIMITS,
   POSITIVE_INT_PATTERN,
@@ -26,15 +27,20 @@ const EMPTY_RESULT: OrderHistoryResponse = {
 };
 
 export default function OrderHistoryView() {
-  const { items, handleAuthFailure } = useAdminDashboard();
+  const { setRightAction, handleAuthFailure } = useAdminDashboard();
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
 
   const [result, setResult] = useState<OrderHistoryResponse>(EMPTY_RESULT);
   const [loading, setLoading] = useState(true);
+  const [showAdvanced, setShowAdvanced] = useState(false);
   const [exporting, setExporting] = useState<"" | "excel" | "pdf">("");
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    setRightAction(null);
+  }, [setRightAction]);
 
   const queryString = searchParams.toString();
   const rawPage = Number(searchParams.get("page") || 1);
@@ -43,13 +49,11 @@ export default function OrderHistoryView() {
   const totalPages = Math.max(1, result.totalPages || 1);
 
   const categories = useMemo(() => {
-    const values = new Set(
-      items.map((item) => item.category.trim()).filter(Boolean),
-    );
+    const values = new Set<string>(CATEGORIES);
     values.add("Uncategorized");
     if (selectedCategory) values.add(selectedCategory);
-    return [...values].sort((a, b) => a.localeCompare(b));
-  }, [items, selectedCategory]);
+    return [...values];
+  }, [selectedCategory]);
 
   function replaceParams(next: URLSearchParams) {
     const qs = next.toString();
@@ -177,181 +181,205 @@ export default function OrderHistoryView() {
 
   return (
     <>
-      <div className="history-top">
-        <div className="kpi-grid">
-          <article className="kpi-card">
-            <span>Total Revenue</span>
-            <strong className="tabular">
-              {formatCurrency(result.kpis.totalRevenue)}
-            </strong>
-            <small>Excluding GST</small>
-          </article>
-          <article className="kpi-card">
-            <span>Total Orders</span>
-            <strong className="tabular">{result.kpis.totalOrders}</strong>
-            <small>Completed orders</small>
-          </article>
-        </div>
+      <section className="kpi-2x2 kpi-2col" aria-label="Order history summary">
+        <article className="kpi-mini">
+          <span className="kpi-mini-label">
+            <span className="kpi-mini-icon" aria-hidden="true">₹</span> Total Revenue
+          </span>
+          <strong className="kpi-mini-val tabular">
+            {formatCurrency(result.kpis.totalRevenue)}
+          </strong>
+          <small className="kpi-mini-sub">Excl. GST</small>
+        </article>
+        <article className="kpi-mini">
+          <span className="kpi-mini-label">
+            <span className="kpi-mini-icon" aria-hidden="true">📋</span> Total Orders
+          </span>
+          <strong className="kpi-mini-val tabular">{result.kpis.totalOrders}</strong>
+          <small className="kpi-mini-sub">Completed</small>
+        </article>
+      </section>
 
-        <div className="export-actions">
-          <button
-            type="button"
-            className="btn btn-secondary"
-            disabled={Boolean(exporting)}
-            onClick={() => void exportHistory("excel")}
-          >
-            {exporting === "excel" ? "Preparing Excel..." : "Export Excel"}
-          </button>
-          <button
-            type="button"
-            className="btn btn-primary"
-            disabled={Boolean(exporting)}
-            onClick={() => void exportHistory("pdf")}
-          >
-            {exporting === "pdf" ? "Preparing PDF..." : "Export PDF"}
-          </button>
-        </div>
+      <div className="export-row-2col">
+        <button
+          type="button"
+          className="btn btn-secondary btn-sm btn-block"
+          disabled={Boolean(exporting)}
+          onClick={() => void exportHistory("excel")}
+        >
+          <span aria-hidden="true">📄</span>{" "}
+          {exporting === "excel" ? "Preparing Excel..." : "Export Excel"}
+        </button>
+        <button
+          type="button"
+          className="btn btn-primary btn-sm btn-block"
+          disabled={Boolean(exporting)}
+          onClick={() => void exportHistory("pdf")}
+        >
+          <span aria-hidden="true">📕</span>{" "}
+          {exporting === "pdf" ? "Preparing PDF..." : "Export PDF"}
+        </button>
       </div>
 
-      <section className="card" aria-label="Order history filters">
-        <div className="history-filter-grid">
-          <div className="field">
-            <label htmlFor="history-search">Search item or order</label>
-            <input
-              id="history-search"
-              className="input"
-              type="search"
-              maxLength={100}
-              placeholder="Search by name"
-              value={searchParams.get("search") || ""}
-              onChange={(event) => updateFilters({ search: event.target.value })}
-            />
+      <div className="search-wrap">
+        <span className="search-glyph" aria-hidden="true">⌕</span>
+        <input
+          id="history-search"
+          className="search-input search-input-sm"
+          type="search"
+          maxLength={100}
+          aria-label="Search item or order"
+          placeholder="Search by item or order..."
+          value={searchParams.get("search") || ""}
+          onChange={(event) => updateFilters({ search: event.target.value })}
+        />
+        <button
+          type="button"
+          className={`search-filter-icon${showAdvanced ? " is-active" : ""}`}
+          aria-label="Toggle date and price filters"
+          aria-expanded={showAdvanced}
+          onClick={() => setShowAdvanced((current) => !current)}
+        >
+          ⊞
+        </button>
+      </div>
+
+      <div className="compact-dropdown-row">
+        <select
+          id="history-category"
+          className="chip-select"
+          aria-label="Category"
+          value={selectedCategory}
+          onChange={(event) => updateFilters({ category: event.target.value })}
+        >
+          <option value="">All Categories</option>
+          {categories.map((category) => (
+            <option key={category} value={category}>
+              {category}
+            </option>
+          ))}
+        </select>
+
+        <button
+          type="button"
+          className={`chip-select-btn${showAdvanced ? " is-active" : ""}`}
+          onClick={() => setShowAdvanced((current) => !current)}
+        >
+          Min–Max ₹ ▾
+        </button>
+
+        <select
+          id="history-sort"
+          className="chip-select"
+          aria-label="Sort by"
+          value={searchParams.get("sort") || "newest"}
+          onChange={(event) => updateFilters({ sort: event.target.value })}
+        >
+          {HISTORY_SORT_OPTIONS.map(([value, label]) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      {showAdvanced && (
+        <section className="card compact-filter-drawer" aria-label="Additional filters">
+          <div className="history-filter-grid">
+            <div className="field">
+              <label htmlFor="history-min">Min ₹</label>
+              <input
+                id="history-min"
+                className="input tabular"
+                type="number"
+                min="0"
+                step="0.01"
+                placeholder="0"
+                value={searchParams.get("minPrice") || ""}
+                onChange={(event) =>
+                  updateFilters({ minPrice: event.target.value })
+                }
+              />
+            </div>
+
+            <div className="field">
+              <label htmlFor="history-max">Max ₹</label>
+              <input
+                id="history-max"
+                className="input tabular"
+                type="number"
+                min="0"
+                step="0.01"
+                placeholder="Any"
+                value={searchParams.get("maxPrice") || ""}
+                onChange={(event) =>
+                  updateFilters({ maxPrice: event.target.value })
+                }
+              />
+            </div>
+
+            <div className="field">
+              <label htmlFor="history-from">From date</label>
+              <input
+                id="history-from"
+                className="input"
+                type="date"
+                value={searchParams.get("fromDate") || ""}
+                onChange={(event) =>
+                  updateFilters({ fromDate: event.target.value })
+                }
+              />
+            </div>
+
+            <div className="field">
+              <label htmlFor="history-to">To date</label>
+              <input
+                id="history-to"
+                className="input"
+                type="date"
+                value={searchParams.get("toDate") || ""}
+                onChange={(event) =>
+                  updateFilters({ toDate: event.target.value })
+                }
+              />
+            </div>
           </div>
 
-          <div className="field">
-            <label htmlFor="history-category">Category</label>
-            <select
-              id="history-category"
-              className="select"
-              value={selectedCategory}
-              onChange={(event) =>
-                updateFilters({ category: event.target.value })
-              }
-            >
-              <option value="">All categories</option>
-              {categories.map((category) => (
-                <option key={category} value={category}>
-                  {category}
-                </option>
-              ))}
-            </select>
+          <div className="form-actions">
+            <button type="button" className="btn btn-soft btn-xs" onClick={resetFilters}>
+              Reset Filters
+            </button>
           </div>
-
-          <div className="field">
-            <label htmlFor="history-min">Min ₹</label>
-            <input
-              id="history-min"
-              className="input tabular"
-              type="number"
-              min="0"
-              step="0.01"
-              placeholder="0"
-              value={searchParams.get("minPrice") || ""}
-              onChange={(event) =>
-                updateFilters({ minPrice: event.target.value })
-              }
-            />
-          </div>
-
-          <div className="field">
-            <label htmlFor="history-max">Max ₹</label>
-            <input
-              id="history-max"
-              className="input tabular"
-              type="number"
-              min="0"
-              step="0.01"
-              placeholder="Any"
-              value={searchParams.get("maxPrice") || ""}
-              onChange={(event) =>
-                updateFilters({ maxPrice: event.target.value })
-              }
-            />
-          </div>
-        </div>
-
-        <div className="history-filter-grid">
-          <div className="field">
-            <label htmlFor="history-from">From date</label>
-            <input
-              id="history-from"
-              className="input"
-              type="date"
-              value={searchParams.get("fromDate") || ""}
-              onChange={(event) =>
-                updateFilters({ fromDate: event.target.value })
-              }
-            />
-          </div>
-
-          <div className="field">
-            <label htmlFor="history-to">To date</label>
-            <input
-              id="history-to"
-              className="input"
-              type="date"
-              value={searchParams.get("toDate") || ""}
-              onChange={(event) => updateFilters({ toDate: event.target.value })}
-            />
-          </div>
-
-          <div className="field">
-            <label htmlFor="history-sort">Sort by</label>
-            <select
-              id="history-sort"
-              className="select"
-              value={searchParams.get("sort") || "newest"}
-              onChange={(event) => updateFilters({ sort: event.target.value })}
-            >
-              {HISTORY_SORT_OPTIONS.map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <button type="button" className="btn btn-soft" onClick={resetFilters}>
-            Reset
-          </button>
-        </div>
-      </section>
+        </section>
+      )}
 
       {error && <AlertBanner message={error} onDismiss={() => setError("")} />}
 
-      <section className="table-card">
-        <div className="table-card-head">
-          <div>
-            <h2>Completed Order Items</h2>
-            <p>{result.totalCount} matching items</p>
-          </div>
-          {loading && <span className="spinner spinner-sm" aria-label="Loading history" />}
+      <div className="list-meta-row">
+        <div className="title-with-pill">
+          <h2>Completed Order Items</h2>
+          <span className="badge badge-neutral tabular">
+            {result.totalCount} matching items
+          </span>
         </div>
+        {loading && <span className="spinner spinner-sm" aria-label="Loading history" />}
+      </div>
 
+      <section className="table-card">
         <div className="table-scroll">
-          <table className="data-table">
+          <table className="data-table history-compact-table">
             <caption className="visually-hidden">
               Completed order line items matching selected filters
             </caption>
             <thead>
               <tr>
                 <th scope="col">#</th>
-                <th scope="col">Order name</th>
+                <th scope="col">Order Name</th>
                 <th scope="col">Date</th>
-                <th scope="col">Category</th>
-                <th scope="col">Price</th>
-                <th scope="col">Qty</th>
-                <th scope="col">Amount</th>
+                <th scope="col" className="hide-mobile">Category</th>
+                <th scope="col" className="hide-mobile col-right">Price</th>
+                <th scope="col" className="hide-mobile col-center">Qty</th>
+                <th scope="col" className="col-right">Amount</th>
               </tr>
             </thead>
             <tbody>
@@ -364,15 +392,21 @@ export default function OrderHistoryView() {
               ) : (
                 result.rows.map((row, index) => (
                   <tr key={`${row.date}-${row.orderName}-${index}`}>
-                    <td className="tabular">{(page - 1) * PAGE_SIZE + index + 1}</td>
-                    <td>
+                    <td className="tabular muted-cell">
+                      {String((page - 1) * PAGE_SIZE + index + 1).padStart(2, "0")}
+                    </td>
+                    <td className="history-name-cell">
                       <strong>{row.orderName}</strong>
                     </td>
-                    <td>{formatDateTimeIST(row.date)}</td>
-                    <td>{row.category}</td>
-                    <td className="tabular">{formatCurrency(row.price)}</td>
-                    <td className="tabular">{row.qty}</td>
-                    <td className="amount-cell tabular">
+                    <td className="history-date-cell">
+                      {formatDateTimeIST(row.date)}
+                    </td>
+                    <td className="hide-mobile">{row.category}</td>
+                    <td className="hide-mobile col-right tabular">
+                      {formatCurrency(row.price)}
+                    </td>
+                    <td className="hide-mobile col-center tabular">{row.qty}</td>
+                    <td className="amount-cell col-right tabular">
                       {formatCurrency(row.amount)}
                     </td>
                   </tr>

@@ -6,11 +6,17 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import type { ApiEnvelope, MenuItem } from "@/types";
 import api, { getApiErrorMessage } from "@/lib/api";
 import { useCart } from "@/context/CartContext";
-import { RESTAURANT, STORAGE_KEYS } from "@/lib/constants";
-import { extractList, formatCurrency, thumb } from "@/lib/format";
+import { CATEGORIES, RESTAURANT, STORAGE_KEYS } from "@/lib/constants";
+import { isOfficialCategory, resolveCategoryDisplay } from "@/lib/category";
+import {
+  extractList,
+  formatCurrency,
+  thumb,
+} from "@/lib/format";
 import { readJsonStorage, writeStorage } from "@/lib/storage";
 import AlertBanner from "./AlertBanner";
 import CustomerHeader from "./CustomerHeader";
+import DietaryDot from "./DietaryDot";
 import EmptyState from "./EmptyState";
 import LoadingState from "./LoadingState";
 import QuantityStepper from "./QuantityStepper";
@@ -23,11 +29,18 @@ export default function MenuView() {
   const qrTable = searchParams.get("table");
   const categoryFromUrl = searchParams.get("category");
 
+  const normalizedUrlCategory = useMemo(() => {
+    if (!categoryFromUrl || categoryFromUrl === "All") return "All";
+    return isOfficialCategory(categoryFromUrl)
+      ? categoryFromUrl
+      : resolveCategoryDisplay(categoryFromUrl).category;
+  }, [categoryFromUrl]);
+
   const { cartItems, totalItems, totalAmount, addItem, decreaseItem, setTableNumber } =
     useCart();
 
   const [menu, setMenu] = useState<MenuItem[]>([]);
-  const [category, setCategory] = useState(categoryFromUrl || "All");
+  const [category, setCategory] = useState(normalizedUrlCategory);
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -48,8 +61,8 @@ export default function MenuView() {
   }, [qrTable, setTableNumber]);
 
   useEffect(() => {
-    setCategory(categoryFromUrl || "All");
-  }, [categoryFromUrl]);
+    setCategory(normalizedUrlCategory);
+  }, [normalizedUrlCategory]);
 
   useEffect(() => {
     let active = true;
@@ -84,12 +97,7 @@ export default function MenuView() {
     };
   }, []);
 
-  const categories = useMemo(() => {
-    const unique = [
-      ...new Set(menu.map((item) => item.category?.trim()).filter(Boolean)),
-    ];
-    return ["All", ...unique];
-  }, [menu]);
+  const categories = useMemo(() => ["All", ...CATEGORIES] as const, []);
 
   function handleCategoryChange(nextCategory: string) {
     setCategory(nextCategory);
@@ -100,17 +108,29 @@ export default function MenuView() {
     router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
   }
 
+  const resolvedMenu = useMemo(
+    () =>
+      menu.map((item) => ({
+        item,
+        meta: resolveCategoryDisplay(item.category, item.name),
+      })),
+    [menu],
+  );
+
   const visibleItems = useMemo(() => {
     const query = search.trim().toLowerCase();
-    return menu.filter((item) => {
-      const matchCategory = category === "All" || item.category === category;
+    return resolvedMenu.filter(({ item, meta }) => {
+      const matchCategory = category === "All" || meta.category === category;
       const matchSearch =
         !query ||
         item.name.toLowerCase().includes(query) ||
-        (item.description ?? "").toLowerCase().includes(query);
+        (item.description ?? "").toLowerCase().includes(query) ||
+        meta.category.toLowerCase().includes(query) ||
+        meta.rawCategory.toLowerCase().includes(query) ||
+        meta.tag.toLowerCase().includes(query);
       return matchCategory && matchSearch;
     });
-  }, [menu, category, search]);
+  }, [resolvedMenu, category, search]);
 
   const cartQuantityMap = useMemo(() => {
     const map = new Map<string, number>();
@@ -132,30 +152,21 @@ export default function MenuView() {
 
   return (
     <div className="site-shell">
-      <CustomerHeader active="menu" showTrackLink />
+      <CustomerHeader active="menu" showTabs />
 
       <div className="page-container">
-        <section className="menu-hero">
-          <div>
-            <span className="eyebrow">Our Menu</span>
-            <h1>{RESTAURANT.tagline}</h1>
-            <p className="menu-hero-sub">
-              Handcrafted vegetarian & specialty dishes prepared fresh to order.
-            </p>
-            {qrTable && (
-              <div className="table-pill">
-                <span aria-hidden="true">🪑</span> Table {qrTable}
-              </div>
-            )}
+        <section className="promo-strip" aria-label="Menu highlight">
+          <div className="promo-strip-text">
+            <h1>
+              <span aria-hidden="true">✨</span> {RESTAURANT.tagline}
+            </h1>
+            <p>Handcrafted vegetarian &amp; specialty dishes prepared fresh to order</p>
           </div>
-
-          <Link href="/order" className="hero-cart-btn">
-            <span aria-hidden="true">🛒</span>
-            <span>Cart</span>
-            {totalItems > 0 && (
-              <span className="cart-count-pill tabular">{totalItems}</span>
-            )}
-          </Link>
+          {qrTable && (
+            <div className="table-pill">
+              <span aria-hidden="true">🪑</span> Table {qrTable}
+            </div>
+          )}
         </section>
 
         <main id="main-content" className="menu-main">
@@ -197,7 +208,7 @@ export default function MenuView() {
           </div>
 
           {error && (
-            <div style={{ marginBlockEnd: 14 }}>
+            <div className="stack-gap-sm">
               <AlertBanner message={error} onDismiss={() => setError("")} />
             </div>
           )}
@@ -207,7 +218,7 @@ export default function MenuView() {
               <div>
                 <strong>{category === "All" ? "All Items" : category}</strong>
                 <span className="tabular">
-                  {visibleItems.length}{" "}
+                  • {visibleItems.length}{" "}
                   {visibleItems.length === 1 ? "item" : "items"}
                 </span>
               </div>
@@ -228,7 +239,7 @@ export default function MenuView() {
                 (search || category !== "All") && (
                   <button
                     type="button"
-                    className="btn btn-primary"
+                    className="btn btn-primary btn-sm"
                     onClick={() => {
                       setSearch("");
                       handleCategoryChange("All");
@@ -241,7 +252,7 @@ export default function MenuView() {
             />
           ) : (
             <div className="food-grid">
-              {visibleItems.map((item) => {
+              {visibleItems.map(({ item, meta }) => {
                 const quantity = cartQuantityMap.get(item._id) ?? 0;
                 const safeImg = brokenImages.has(item._id)
                   ? ""
@@ -267,13 +278,16 @@ export default function MenuView() {
                       ) : (
                         <span aria-hidden="true">🍽️</span>
                       )}
+                      <DietaryDot type={meta.dietaryType} className="food-diet-badge" />
+                      {meta.tag !== "Veg" && (
+                        <span className={`food-tag-badge tag-${meta.tag.toLowerCase()}`}>
+                          {meta.tag}
+                        </span>
+                      )}
                     </div>
 
                     <div className="food-body">
-                      <span className="category-tag">{item.category}</span>
                       <h3>{item.name}</h3>
-                      <p>{item.description || "Freshly prepared."}</p>
-
                       <div className="food-footer">
                         <strong className="price-tag tabular">
                           {formatCurrency(item.price)}
@@ -282,7 +296,7 @@ export default function MenuView() {
                         {quantity === 0 ? (
                           <button
                             type="button"
-                            className="btn btn-primary"
+                            className="btn btn-outline-crimson btn-xs"
                             onClick={() => addItem(item)}
                           >
                             + Add
@@ -308,13 +322,12 @@ export default function MenuView() {
       {totalItems > 0 && (
         <Link href="/order" className="floating-cart">
           <span className="floating-cart-meta tabular">
-            <span aria-hidden="true">🛒</span>
-            <span>
-              {totalItems} {totalItems === 1 ? "item" : "items"} •{" "}
-              {formatCurrency(totalAmount)}
-            </span>
+            {totalItems} {totalItems === 1 ? "item" : "items"} •{" "}
+            {formatCurrency(totalAmount)}
           </span>
-          <span className="floating-cart-cta">View Order →</span>
+          <span className="floating-cart-cta">
+            <span aria-hidden="true">🛒</span> View Cart →
+          </span>
         </Link>
       )}
     </div>

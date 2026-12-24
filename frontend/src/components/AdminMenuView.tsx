@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import type { ApiEnvelope, MenuItem } from "@/types";
 import api, { getApiErrorMessage } from "@/lib/api";
 import {
@@ -8,9 +8,15 @@ import {
   CATEGORIES,
   LIMITS,
 } from "@/lib/constants";
-import { formatCurrency, isSafeImageSrc, thumb } from "@/lib/format";
+import { resolveCategoryDisplay } from "@/lib/category";
+import {
+  formatCurrency,
+  isSafeImageSrc,
+  thumb,
+} from "@/lib/format";
 import { useAdminDashboard } from "./AdminDashboardContext";
 import ConfirmDialog from "./ConfirmDialog";
+import DietaryDot from "./DietaryDot";
 import EmptyState from "./EmptyState";
 import Pagination from "./Pagination";
 
@@ -86,29 +92,114 @@ async function compressImageToDataUrl(file: File): Promise<string> {
 }
 
 export default function AdminMenuView() {
-  const { items, setItems, setError, handleAuthFailure } = useAdminDashboard();
+  const { items, setItems, setError, setRightAction, handleAuthFailure } =
+    useAdminDashboard();
   const [form, setForm] = useState<MenuFormState>(EMPTY_FORM);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [formError, setFormError] = useState("");
   const [saving, setSaving] = useState(false);
   const [uploadingImage, setUploadingImage] = useState(false);
   const [imageFileName, setImageFileName] = useState("");
   const [search, setSearch] = useState("");
+  const [activeCategory, setActiveCategory] = useState("All");
+  const [togglingId, setTogglingId] = useState<string | null>(null);
   const [page, setPage] = useState(1);
   const [brokenImages, setBrokenImages] = useState<Set<string>>(() => new Set());
   const [previewBroken, setPreviewBroken] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<MenuItem | null>(null);
   const [deleting, setDeleting] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const formDialogRef = useRef<HTMLDialogElement>(null);
+  const headingId = useId();
+
+  const clearFileInput = useCallback(() => {
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
+  }, []);
+
+  const resetForm = useCallback(() => {
+    setForm(EMPTY_FORM);
+    setEditingId(null);
+    setFormError("");
+    setImageFileName("");
+    setPreviewBroken(false);
+    clearFileInput();
+  }, [clearFileInput]);
+
+  const openCreateModal = useCallback(() => {
+    resetForm();
+    setModalOpen(true);
+  }, [resetForm]);
+
+  // Register compact "+ Item" button in the top bar matching screenshot 1
+  useEffect(() => {
+    setRightAction(
+      <button
+        type="button"
+        className="btn btn-secondary btn-xs topbar-pill-btn"
+        onClick={openCreateModal}
+      >
+        <span aria-hidden="true">⊕</span> Item
+      </button>,
+    );
+    return () => setRightAction(null);
+  }, [setRightAction, openCreateModal]);
+
+  useEffect(() => {
+    const dialog = formDialogRef.current;
+    if (!dialog) return;
+    if (modalOpen && !dialog.open) {
+      dialog.showModal();
+    } else if (!modalOpen && dialog.open) {
+      dialog.close();
+    }
+  }, [modalOpen]);
+
+  const resolvedItems = useMemo(
+    () =>
+      items.map((item) => ({
+        item,
+        meta: resolveCategoryDisplay(item.category, item.name),
+      })),
+    [items],
+  );
+
+  const categoryCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const { meta } of resolvedItems) {
+      counts.set(meta.category, (counts.get(meta.category) ?? 0) + 1);
+    }
+    return counts;
+  }, [resolvedItems]);
+
+  const categoryChips = useMemo(
+    () => [
+      { label: "All", count: items.length },
+      ...CATEGORIES.map((label) => ({
+        label,
+        count: categoryCounts.get(label) ?? 0,
+      })),
+    ],
+    [categoryCounts, items.length],
+  );
 
   const filteredItems = useMemo(() => {
     const query = search.trim().toLowerCase();
-    if (!query) return items;
-    return items.filter(
-      (item) =>
+    return resolvedItems.filter(({ item, meta }) => {
+      const matchCategory =
+        activeCategory === "All" || meta.category === activeCategory;
+      const matchSearch =
+        !query ||
         item.name.toLowerCase().includes(query) ||
-        item.category.toLowerCase().includes(query),
-    );
-  }, [items, search]);
+        meta.category.toLowerCase().includes(query) ||
+        meta.rawCategory.toLowerCase().includes(query) ||
+        meta.tag.toLowerCase().includes(query);
+      return matchCategory && matchSearch;
+    });
+  }, [resolvedItems, search, activeCategory]);
 
   const totalPages = Math.max(1, Math.ceil(filteredItems.length / PAGE_SIZE));
 
@@ -123,37 +214,57 @@ export default function AdminMenuView() {
     return filteredItems.slice(start, start + PAGE_SIZE);
   }, [filteredItems, page]);
 
-  function clearFileInput() {
-    if (fileInputRef.current) {
-      fileInputRef.current.value = "";
-    }
-  }
-
-  function resetForm() {
-    setForm(EMPTY_FORM);
-    setEditingId(null);
-    setImageFileName("");
-    setPreviewBroken(false);
-    clearFileInput();
+  function closeModal() {
+    setModalOpen(false);
+    resetForm();
   }
 
   function startEdit(item: MenuItem) {
+    const resolved = resolveCategoryDisplay(item.category, item.name);
     setEditingId(item._id);
     setForm({
       name: item.name || "",
-      category: item.category === "Snack" ? "Snacks" : item.category || CATEGORIES[0],
+      category: resolved.category,
       price: String(item.price ?? ""),
       description: item.description || "",
       image: item.image || "",
       available: item.available !== false,
     });
+    setFormError("");
     setImageFileName(item.image ? "Current image" : "");
     setPreviewBroken(false);
     clearFileInput();
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    setModalOpen(true);
+  }
+
+  async function toggleAvailability(item: MenuItem) {
+    const nextAvailable = item.available === false;
+    try {
+      setTogglingId(item._id);
+      setError("");
+      const response = await api.put<ApiEnvelope<MenuItem> | MenuItem>(
+        `/menu/${item._id}`,
+        { available: nextAvailable },
+      );
+      const updated =
+        response.data && "data" in response.data && response.data.data
+          ? response.data.data
+          : { ...item, available: nextAvailable };
+      setItems((current) =>
+        current.map((entry) => (entry._id === item._id ? updated : entry)),
+      );
+    } catch (requestError) {
+      if (handleAuthFailure(requestError)) return;
+      setError(
+        getApiErrorMessage(requestError, "Unable to update availability."),
+      );
+    } finally {
+      setTogglingId(null);
+    }
   }
 
   async function handleImageChange(event: React.ChangeEvent<HTMLInputElement>) {
+    setFormError("");
     setError("");
     const file = event.target.files?.[0];
     if (!file) return;
@@ -163,13 +274,13 @@ export default function AdminMenuView() {
     );
     if (!isAllowedMime) {
       clearFileInput();
-      setError("Only JPG, PNG, WebP, or GIF image files are allowed.");
+      setFormError("Only JPG, PNG, WebP, or GIF image files are allowed.");
       return;
     }
 
     if (file.size > LIMITS.MAX_IMAGE_FILE_BYTES) {
       clearFileInput();
-      setError("Image file size must be 5 MB or smaller.");
+      setFormError("Image file size must be 5 MB or smaller.");
       return;
     }
 
@@ -178,7 +289,7 @@ export default function AdminMenuView() {
       const dataUrl = await compressImageToDataUrl(file);
       if (dataUrl.length > LIMITS.MAX_IMAGE_DATA_LENGTH) {
         clearFileInput();
-        setError("Compressed image is still too large. Please choose a smaller image.");
+        setFormError("Compressed image is still too large. Please choose a smaller image.");
         return;
       }
       setForm((current) => ({ ...current, image: dataUrl }));
@@ -186,7 +297,7 @@ export default function AdminMenuView() {
       setPreviewBroken(false);
     } catch {
       clearFileInput();
-      setError("Unable to read the selected image file.");
+      setFormError("Unable to read the selected image file.");
     } finally {
       setUploadingImage(false);
     }
@@ -201,6 +312,7 @@ export default function AdminMenuView() {
 
   async function saveItem(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    setFormError("");
     setError("");
 
     const name = form.name.trim();
@@ -210,39 +322,39 @@ export default function AdminMenuView() {
     const image = form.image.trim();
 
     if (!name) {
-      setError("Food name is required.");
+      setFormError("Food name is required.");
       return;
     }
     if (name.length < 2) {
-      setError("Food name must contain at least 2 characters.");
+      setFormError("Food name must contain at least 2 characters.");
       return;
     }
     if (name.length > LIMITS.MAX_NAME_LENGTH) {
-      setError(`Food name cannot exceed ${LIMITS.MAX_NAME_LENGTH} characters.`);
+      setFormError(`Food name cannot exceed ${LIMITS.MAX_NAME_LENGTH} characters.`);
       return;
     }
     if (!category) {
-      setError("Food category is required.");
+      setFormError("Food category is required.");
       return;
     }
     if (form.price === "" || !Number.isFinite(price)) {
-      setError("Price must be a valid number.");
+      setFormError("Price must be a valid number.");
       return;
     }
     if (price <= 0) {
-      setError("Price must be greater than ₹0.");
+      setFormError("Price must be greater than ₹0.");
       return;
     }
     if (price > LIMITS.MAX_PRICE) {
-      setError(`Price cannot exceed ₹${LIMITS.MAX_PRICE}.`);
+      setFormError(`Price cannot exceed ₹${LIMITS.MAX_PRICE}.`);
       return;
     }
     if (description.length > LIMITS.MAX_DESCRIPTION_LENGTH) {
-      setError(`Description cannot exceed ${LIMITS.MAX_DESCRIPTION_LENGTH} characters.`);
+      setFormError(`Description cannot exceed ${LIMITS.MAX_DESCRIPTION_LENGTH} characters.`);
       return;
     }
     if (image && !isSafeImageSrc(image)) {
-      setError("Please upload a valid JPG, PNG, WebP, or GIF image.");
+      setFormError("Please upload a valid JPG, PNG, WebP, or GIF image.");
       return;
     }
 
@@ -287,10 +399,10 @@ export default function AdminMenuView() {
         setItems((current) => [created, ...current]);
         setPage(1);
       }
-      resetForm();
+      closeModal();
     } catch (requestError) {
       if (handleAuthFailure(requestError)) return;
-      setError(
+      setFormError(
         getApiErrorMessage(requestError, "Unable to save food item. Please try again."),
       );
     } finally {
@@ -308,7 +420,7 @@ export default function AdminMenuView() {
         current.filter((item) => item._id !== pendingDelete._id),
       );
       if (editingId === pendingDelete._id) {
-        resetForm();
+        closeModal();
       }
       setPendingDelete(null);
     } catch (requestError) {
@@ -328,312 +440,376 @@ export default function AdminMenuView() {
 
   return (
     <>
-      <section className="card">
-        <h2>{editingId ? "Edit Food Item" : "Add New Food"}</h2>
-        <p className="card-sub">Create and manage your restaurant menu.</p>
-
-        <form onSubmit={(event) => void saveItem(event)} noValidate>
-          <div className="form-grid">
-            <div className="field">
-              <label htmlFor="menu-name">Food Name *</label>
-              <input
-                id="menu-name"
-                className="input"
-                value={form.name}
-                maxLength={LIMITS.MAX_NAME_LENGTH}
-                placeholder="e.g. Paneer Tikka"
-                onChange={(event) =>
-                  setForm((current) => ({ ...current, name: event.target.value }))
-                }
-              />
-            </div>
-
-            <div className="field">
-              <label htmlFor="menu-category">Category *</label>
-              <select
-                id="menu-category"
-                className="select"
-                value={form.category}
-                onChange={(event) =>
-                  setForm((current) => ({ ...current, category: event.target.value }))
-                }
-              >
-                {CATEGORIES.map((category) => (
-                  <option key={category} value={category}>
-                    {category}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="field">
-              <label htmlFor="menu-price">Price (₹) *</label>
-              <input
-                id="menu-price"
-                className="input tabular"
-                type="number"
-                min="1"
-                max={LIMITS.MAX_PRICE}
-                step="0.01"
-                placeholder="e.g. 120"
-                value={form.price}
-                onChange={(event) =>
-                  setForm((current) => ({ ...current, price: event.target.value }))
-                }
-              />
-            </div>
-
-            <div className="field">
-              <label htmlFor="menu-image">Food Image</label>
-              <input
-                ref={fileInputRef}
-                id="menu-image"
-                className="input file-input"
-                type="file"
-                accept="image/*"
-                aria-describedby="menu-image-hint"
-                disabled={uploadingImage || saving}
-                onChange={(event) => void handleImageChange(event)}
-              />
-              <span id="menu-image-hint" className="field-hint">
-                JPG, PNG, WebP, or GIF only (max 5 MB).
-              </span>
-            </div>
-
-            {form.image && (
-              <div className="form-span-all upload-preview-row">
-                <div className="menu-thumb">
-                  {safePreview ? (
-                    <img
-                      src={safePreview}
-                      alt="Uploaded food preview"
-                      onError={() => setPreviewBroken(true)}
-                    />
-                  ) : (
-                    <span aria-hidden="true">🍽️</span>
-                  )}
-                </div>
-                <div className="upload-preview-meta">
-                  <strong>{imageFileName || "Selected image"}</strong>
-                  <span className="field-hint">
-                    {uploadingImage ? "Processing image..." : "Ready to save with item"}
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  className="btn btn-danger btn-sm"
-                  onClick={removeImage}
-                >
-                  Remove
-                </button>
-              </div>
-            )}
-
-            <div className="field form-span-all">
-              <label htmlFor="menu-description">Description</label>
-              <textarea
-                id="menu-description"
-                className="textarea"
-                rows={2}
-                maxLength={LIMITS.MAX_DESCRIPTION_LENGTH}
-                placeholder="Short description of the food..."
-                value={form.description}
-                onChange={(event) =>
-                  setForm((current) => ({
-                    ...current,
-                    description: event.target.value,
-                  }))
-                }
-              />
-              <span className="field-hint tabular">
-                {form.description.length}/{LIMITS.MAX_DESCRIPTION_LENGTH}
-              </span>
-            </div>
-
-            <div className="form-span-all">
-              <label className="checkbox-row">
-                <input
-                  type="checkbox"
-                  checked={form.available}
-                  onChange={(event) =>
-                    setForm((current) => ({
-                      ...current,
-                      available: event.target.checked,
-                    }))
-                  }
-                />
-                <span>Available for customers</span>
-              </label>
-            </div>
-          </div>
-
-          <div className="form-actions">
-            <button
-              type="submit"
-              className="btn btn-primary btn-sm"
-              disabled={saving || uploadingImage}
-            >
-              {saving ? "Saving..." : editingId ? "Update Food" : "Create Food"}
-            </button>
-            {editingId && (
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                onClick={resetForm}
-              >
-                Cancel
-              </button>
-            )}
-          </div>
-        </form>
-      </section>
-
-      <div className="toolbar">
-        <div className="toolbar-title-group">
-          <h2>Menu Items</h2>
-          <span className="badge badge-count tabular">
-            {filteredItems.length} items
-          </span>
-        </div>
-
-        <div className="search-wrap admin-search-box">
-          <span className="search-glyph" aria-hidden="true">⌕</span>
-          <input
-            type="search"
-            className="search-input search-input-sm"
-            aria-label="Search menu items"
-            placeholder="Search food..."
-            value={search}
-            onChange={(event) => {
-              setSearch(event.target.value);
+      <div className="search-wrap">
+        <span className="search-glyph" aria-hidden="true">⌕</span>
+        <input
+          ref={searchInputRef}
+          type="search"
+          className="search-input search-input-sm"
+          aria-label="Search menu items"
+          placeholder="Search dishes, categories..."
+          value={search}
+          onChange={(event) => {
+            setSearch(event.target.value);
+            setPage(1);
+          }}
+        />
+        {search ? (
+          <button
+            type="button"
+            className="search-clear"
+            aria-label="Clear search"
+            onClick={() => {
+              setSearch("");
               setPage(1);
             }}
-          />
-          {search && (
-            <button
-              type="button"
-              className="search-clear"
-              aria-label="Clear search"
-              onClick={() => {
-                setSearch("");
-                setPage(1);
-              }}
-            >
-              ×
-            </button>
-          )}
-        </div>
+          >
+            ×
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="search-filter-icon"
+            aria-label="Focus menu search"
+            onClick={() => searchInputRef.current?.focus()}
+          >
+            ⊞
+          </button>
+        )}
+      </div>
+
+      <div className="filter-chips" role="group" aria-label="Filter menu by category">
+        {categoryChips.map((chip) => (
+          <button
+            key={chip.label}
+            type="button"
+            className={`chip${activeCategory === chip.label ? " is-active" : ""}`}
+            aria-pressed={activeCategory === chip.label}
+            onClick={() => {
+              setActiveCategory(chip.label);
+              setPage(1);
+            }}
+          >
+            {chip.label} <span className="chip-count tabular">{chip.count}</span>
+          </button>
+        ))}
+      </div>
+
+      <div className="list-meta-row">
+        <strong className="tabular">
+          {filteredItems.length} {filteredItems.length === 1 ? "Item" : "Items"} in{" "}
+          {activeCategory === "All" ? "All Categories" : activeCategory}
+        </strong>
+        <button
+          type="button"
+          className="text-action-crimson"
+          onClick={() => setActiveCategory("All")}
+        >
+          {activeCategory === "All" ? "All Categories" : "Clear Filter"}
+        </button>
       </div>
 
       {filteredItems.length === 0 ? (
         <EmptyState
           icon="🍔"
           title="No food items found"
-          description="Add your first food item above or adjust your search."
+          description="Add your first food item or adjust your search."
+          action={
+            <button type="button" className="btn btn-primary btn-sm" onClick={openCreateModal}>
+              + Add New Item
+            </button>
+          }
         />
       ) : (
-        <section className="table-card">
-          <div className="table-scroll">
-            <table className="data-table menu-table">
-              <caption className="visually-hidden">
-                Admin menu items catalog
-              </caption>
-              <thead>
-                <tr>
-                  <th scope="col" className="col-thumb">Image</th>
-                  <th scope="col">Item</th>
-                  <th scope="col">Category</th>
-                  <th scope="col" className="col-right">Price</th>
-                  <th scope="col" className="col-center">Status</th>
-                  <th scope="col" className="col-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {pagedItems.map((item) => {
-                  const safeImg = brokenImages.has(item._id)
-                    ? ""
-                    : thumb(item.image, 120);
-                  return (
-                    <tr key={item._id} className="admin-menu-row">
-                      <td className="col-thumb">
-                        <div className="menu-thumb menu-thumb-sm">
-                          {safeImg ? (
-                            <img
-                              src={safeImg}
-                              alt={item.name}
-                              loading="lazy"
-                              onError={() =>
-                                setBrokenImages((current) => {
-                                  const next = new Set(current);
-                                  next.add(item._id);
-                                  return next;
-                                })
-                              }
-                            />
-                          ) : (
-                            <span aria-hidden="true">🍽️</span>
-                          )}
-                        </div>
-                      </td>
-                      <td className="menu-cell-item">
-                        <strong className="menu-cell-title">{item.name}</strong>
-                        <p className="menu-cell-desc">
-                          {item.description || "Freshly prepared."}
-                        </p>
-                      </td>
-                      <td>
-                        <span className="category-tag">{item.category}</span>
-                      </td>
-                      <td className="col-right tabular">
-                        <strong className="menu-cell-price">
-                          {formatCurrency(item.price)}
-                        </strong>
-                      </td>
-                      <td className="col-center">
-                        <span
-                          className={`badge ${
-                            item.available !== false
-                              ? "badge-available"
-                              : "badge-hidden"
-                          }`}
-                        >
-                          {item.available !== false ? "Available" : "Hidden"}
+        <>
+          <div className="dish-rows-list">
+            {pagedItems.map(({ item, meta }) => {
+              const safeImg = brokenImages.has(item._id)
+                ? ""
+                : thumb(item.image, 120);
+              const isAvailable = item.available !== false;
+
+              return (
+                <article key={item._id} className="dish-row-card">
+                  <div className="dish-row-thumb">
+                    {safeImg ? (
+                      <img
+                        src={safeImg}
+                        alt={item.name}
+                        loading="lazy"
+                        onError={() =>
+                          setBrokenImages((current) => {
+                            const next = new Set(current);
+                            next.add(item._id);
+                            return next;
+                          })
+                        }
+                      />
+                    ) : (
+                      <span aria-hidden="true">🍽️</span>
+                    )}
+                    <DietaryDot type={meta.dietaryType} className="thumb-diet-dot" />
+                  </div>
+
+                  <div className="dish-row-meta">
+                    <h3>{item.name}</h3>
+                    <p className="tabular dish-row-sub">
+                      <span>{formatCurrency(item.price)}</span>
+                      <span aria-hidden="true">•</span>
+                      <span>{meta.category}</span>
+                      {meta.tag !== "Veg" && (
+                        <span className={`inline-diet-tag tag-${meta.tag.toLowerCase()}`}>
+                          {meta.tag}
                         </span>
-                      </td>
-                      <td className="col-right">
-                        <div className="menu-row-actions">
-                          <button
-                            type="button"
-                            className="btn btn-secondary btn-sm"
-                            aria-label={`Edit ${item.name}`}
-                            onClick={() => startEdit(item)}
-                          >
-                            Edit
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-danger btn-sm"
-                            aria-label={`Delete ${item.name}`}
-                            onClick={() => setPendingDelete(item)}
-                          >
-                            Delete
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                      )}
+                    </p>
+                  </div>
+
+                  <div className="dish-row-controls">
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={isAvailable}
+                      aria-label={`Toggle availability for ${item.name}`}
+                      className={`toggle-switch${isAvailable ? " is-on" : ""}`}
+                      disabled={togglingId === item._id}
+                      onClick={() => void toggleAvailability(item)}
+                    >
+                      <span className="toggle-knob" />
+                    </button>
+
+                    <button
+                      type="button"
+                      className="icon-btn-subtle"
+                      aria-label={`Edit ${item.name}`}
+                      onClick={() => startEdit(item)}
+                    >
+                      ✎
+                    </button>
+
+                    <button
+                      type="button"
+                      className="icon-btn-subtle icon-btn-danger"
+                      aria-label={`Delete ${item.name}`}
+                      onClick={() => setPendingDelete(item)}
+                    >
+                      ×
+                    </button>
+                  </div>
+                </article>
+              );
+            })}
           </div>
 
-          <Pagination
-            page={page}
-            totalPages={totalPages}
-            onPageChange={setPage}
-          />
-        </section>
+          <section className="table-card pagination-only-card">
+            <Pagination
+              page={page}
+              totalPages={totalPages}
+              onPageChange={setPage}
+            />
+          </section>
+
+          <div className="menu-footer-action">
+            <button
+              type="button"
+              className="btn btn-primary menu-add-btn"
+              onClick={openCreateModal}
+            >
+              + Add New Item
+            </button>
+          </div>
+        </>
       )}
+
+      {/* Add / Edit Food Modal Sheet */}
+      <dialog
+        ref={formDialogRef}
+        className="app-dialog app-dialog-wide is-sheet"
+        aria-labelledby={headingId}
+        onCancel={(event) => {
+          event.preventDefault();
+          if (!saving) closeModal();
+        }}
+      >
+        <div className="dialog-inner">
+          <div className="dialog-head">
+            <div>
+              <span className="eyebrow">{editingId ? "Edit dish" : "New dish"}</span>
+              <h2 id={headingId}>{editingId ? "Edit Food Item" : "Add New Food"}</h2>
+            </div>
+            <button
+              type="button"
+              className="dialog-close"
+              aria-label="Close food form"
+              disabled={saving}
+              onClick={closeModal}
+            >
+              ×
+            </button>
+          </div>
+
+          {formError && (
+            <div className="alert" role="alert">
+              <span aria-hidden="true">⚠️</span>
+              <p className="alert-body">{formError}</p>
+            </div>
+          )}
+
+          <form onSubmit={(event) => void saveItem(event)} noValidate>
+            <div className="form-grid">
+              <div className="field">
+                <label htmlFor="menu-name">Food Name *</label>
+                <input
+                  id="menu-name"
+                  className="input"
+                  value={form.name}
+                  maxLength={LIMITS.MAX_NAME_LENGTH}
+                  placeholder="e.g. Paneer Tikka"
+                  onChange={(event) =>
+                    setForm((current) => ({ ...current, name: event.target.value }))
+                  }
+                />
+              </div>
+
+              <div className="field">
+                <label htmlFor="menu-category">Category *</label>
+                <select
+                  id="menu-category"
+                  className="select"
+                  value={form.category}
+                  onChange={(event) =>
+                    setForm((current) => ({ ...current, category: event.target.value }))
+                  }
+                >
+                  {CATEGORIES.map((category) => (
+                    <option key={category} value={category}>
+                      {category}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="field">
+                <label htmlFor="menu-price">Price (₹) *</label>
+                <input
+                  id="menu-price"
+                  className="input tabular"
+                  type="number"
+                  min="1"
+                  max={LIMITS.MAX_PRICE}
+                  step="0.01"
+                  placeholder="e.g. 120"
+                  value={form.price}
+                  onChange={(event) =>
+                    setForm((current) => ({ ...current, price: event.target.value }))
+                  }
+                />
+              </div>
+
+              <div className="field">
+                <label htmlFor="menu-image">Food Image</label>
+                <input
+                  ref={fileInputRef}
+                  id="menu-image"
+                  className="input file-input"
+                  type="file"
+                  accept="image/*"
+                  aria-describedby="menu-image-hint"
+                  disabled={uploadingImage || saving}
+                  onChange={(event) => void handleImageChange(event)}
+                />
+                <span id="menu-image-hint" className="field-hint">
+                  JPG, PNG, WebP, or GIF only (max 5 MB).
+                </span>
+              </div>
+
+              {form.image && (
+                <div className="form-span-all upload-preview-row">
+                  <div className="menu-thumb menu-thumb-sm">
+                    {safePreview ? (
+                      <img
+                        src={safePreview}
+                        alt="Uploaded food preview"
+                        onError={() => setPreviewBroken(true)}
+                      />
+                    ) : (
+                      <span aria-hidden="true">🍽️</span>
+                    )}
+                  </div>
+                  <div className="upload-preview-meta">
+                    <strong>{imageFileName || "Selected image"}</strong>
+                    <span className="field-hint">
+                      {uploadingImage ? "Processing image..." : "Ready to save with item"}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn btn-danger btn-xs"
+                    onClick={removeImage}
+                  >
+                    Remove
+                  </button>
+                </div>
+              )}
+
+              <div className="field form-span-all">
+                <label htmlFor="menu-description">Description</label>
+                <textarea
+                  id="menu-description"
+                  className="textarea"
+                  rows={2}
+                  maxLength={LIMITS.MAX_DESCRIPTION_LENGTH}
+                  placeholder="Short description of the food..."
+                  value={form.description}
+                  onChange={(event) =>
+                    setForm((current) => ({
+                      ...current,
+                      description: event.target.value,
+                    }))
+                  }
+                />
+                <span className="field-hint tabular">
+                  {form.description.length}/{LIMITS.MAX_DESCRIPTION_LENGTH}
+                </span>
+              </div>
+
+              <div className="form-span-all">
+                <label className="checkbox-row">
+                  <input
+                    type="checkbox"
+                    checked={form.available}
+                    onChange={(event) =>
+                      setForm((current) => ({
+                        ...current,
+                        available: event.target.checked,
+                      }))
+                    }
+                  />
+                  <span>Available for customers</span>
+                </label>
+              </div>
+            </div>
+
+            <div className="form-actions">
+              <button
+                type="submit"
+                className="btn btn-primary btn-sm"
+                disabled={saving || uploadingImage}
+              >
+                {saving ? "Saving..." : editingId ? "Update Food" : "Create Food"}
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                disabled={saving}
+                onClick={closeModal}
+              >
+                Cancel
+              </button>
+            </div>
+          </form>
+        </div>
+      </dialog>
 
       <ConfirmDialog
         open={Boolean(pendingDelete)}

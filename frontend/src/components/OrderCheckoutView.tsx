@@ -1,23 +1,27 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { ApiEnvelope, Order } from "@/types";
 import api, { getApiErrorMessage } from "@/lib/api";
 import { useCart } from "@/context/CartContext";
 import { LIMITS, STORAGE_KEYS } from "@/lib/constants";
-import { formatCurrency } from "@/lib/format";
+import { resolveCategoryDisplay } from "@/lib/category";
+import { formatCurrency, formatMoney, thumb } from "@/lib/format";
 import { writeStorage } from "@/lib/storage";
 import AlertBanner from "./AlertBanner";
 import CustomerHeader from "./CustomerHeader";
+import DietaryDot from "./DietaryDot";
 import EmptyState from "./EmptyState";
 import QuantityStepper from "./QuantityStepper";
 
 export default function OrderCheckoutView() {
   const router = useRouter();
+  const tableInputRef = useRef<HTMLInputElement>(null);
   const {
     cartItems,
+    totalItems,
     totalAmount,
     tableNumber,
     setTableNumber,
@@ -29,6 +33,8 @@ export default function OrderCheckoutView() {
 
   const [placing, setPlacing] = useState(false);
   const [error, setError] = useState("");
+  const [cookingNote, setCookingNote] = useState("");
+  const [brokenImages, setBrokenImages] = useState<Set<string>>(() => new Set());
 
   async function placeOrder() {
     setError("");
@@ -85,38 +91,68 @@ export default function OrderCheckoutView() {
     <div className="site-shell">
       <CustomerHeader backToMenu />
 
-      <main id="main-content" className="narrow-page">
+      <main id="main-content" className="narrow-page checkout-page">
         <div className="page-heading">
           <span className="eyebrow">Checkout</span>
           <h1>Your Order</h1>
+          <p className="page-heading-sub">Review items and confirm table</p>
         </div>
 
         <section className="card">
-          <h2>Table Information</h2>
-          <p className="card-sub">
-            Scanned from QR? Your table number is already selected.
-          </p>
-          <div className="field">
-            <label htmlFor="checkout-table">Table Number</label>
-            <input
-              id="checkout-table"
-              className="input tabular"
-              type="number"
-              min={LIMITS.MIN_TABLE_NUMBER}
-              max={LIMITS.MAX_TABLE_NUMBER}
-              placeholder="Optional — e.g. 8"
-              aria-describedby="checkout-table-hint"
-              value={tableNumber}
-              onChange={(event) => setTableNumber(event.target.value)}
-            />
-            <span id="checkout-table-hint" className="field-hint">
-              You can place an order without a table number too.
-            </span>
+          <div className="card-head-inline">
+            <span aria-hidden="true">🪑</span>
+            <h2>Table Information</h2>
           </div>
+
+          {tableNumber.trim() !== "" && (
+            <div className="qr-selected-pill">
+              <span aria-hidden="true">✓</span> Table {tableNumber.trim()} Selected (QR Scanned)
+            </div>
+          )}
+
+          <p className="card-sub">
+            Table number automatically selected from QR.
+          </p>
+
+          <div className="table-input-box">
+            <div className="table-input-field">
+              <label htmlFor="checkout-table">Table Number</label>
+              <input
+                ref={tableInputRef}
+                id="checkout-table"
+                className="table-input-raw tabular"
+                type="number"
+                min={LIMITS.MIN_TABLE_NUMBER}
+                max={LIMITS.MAX_TABLE_NUMBER}
+                placeholder="Optional — e.g. 8"
+                aria-describedby="checkout-table-hint"
+                value={tableNumber}
+                onChange={(event) => setTableNumber(event.target.value)}
+              />
+            </div>
+            <button
+              type="button"
+              className="btn btn-secondary btn-xs"
+              onClick={() => tableInputRef.current?.focus()}
+            >
+              Change Table
+            </button>
+          </div>
+
+          <span id="checkout-table-hint" className="field-hint">
+            You can place an order without a table number too.
+          </span>
         </section>
 
         <section className="card">
-          <h2>Selected Items</h2>
+          <div className="card-head-inline">
+            <h2>Selected Items</h2>
+            {totalItems > 0 && (
+              <span className="card-count-muted tabular">
+                • {totalItems} {totalItems === 1 ? "item" : "items"}
+              </span>
+            )}
+          </div>
 
           {cartItems.length === 0 ? (
             <EmptyState
@@ -124,71 +160,132 @@ export default function OrderCheckoutView() {
               title="Your cart is empty"
               description="Add something tasty from the menu to place your order."
               action={
-                <Link href="/menu" className="btn btn-primary">
+                <Link href="/menu" className="btn btn-primary btn-sm">
                   Browse Menu
                 </Link>
               }
             />
           ) : (
-            <>
-              {cartItems.map((item) => (
-                <div key={item._id} className="cart-row">
-                  <div className="cart-row-info">
-                    <strong>{item.name}</strong>
-                    <span className="tabular">
-                      {formatCurrency(item.price)} each
-                    </span>
-                  </div>
+            <div className="cart-list">
+              {cartItems.map((item) => {
+                const safeImg = brokenImages.has(item._id)
+                  ? ""
+                  : thumb(item.image, 120);
+                const diet = resolveCategoryDisplay(item.category, item.name).dietaryType;
+                return (
+                  <div key={item._id} className="cart-row">
+                    <div className="cart-row-left">
+                      <div className="cart-thumb">
+                        {safeImg ? (
+                          <img
+                            src={safeImg}
+                            alt={item.name}
+                            onError={() =>
+                              setBrokenImages((current) => {
+                                const next = new Set(current);
+                                next.add(item._id);
+                                return next;
+                              })
+                            }
+                          />
+                        ) : (
+                          <span aria-hidden="true">🍽️</span>
+                        )}
+                        <DietaryDot type={diet} className="thumb-diet-dot" />
+                      </div>
 
-                  <div className="cart-row-actions">
-                    <QuantityStepper
-                      name={item.name}
-                      quantity={item.quantity}
-                      onDecrease={() => decreaseItem(item)}
-                      onIncrease={() => addItem(item)}
-                    />
-                    <strong className="cart-row-total tabular">
-                      {formatCurrency(item.price * item.quantity)}
-                    </strong>
-                    <button
-                      type="button"
-                      className="btn btn-danger btn-icon"
-                      aria-label={`Remove ${item.name}`}
-                      onClick={() => removeItem(item._id)}
-                    >
-                      ×
-                    </button>
-                  </div>
-                </div>
-              ))}
+                      <div className="cart-row-info">
+                        <strong>{item.name}</strong>
+                        <span className="tabular">
+                          {formatMoney(item.price)} each
+                        </span>
+                      </div>
+                    </div>
 
-              <div className="cart-total-row">
-                <span>Total</span>
-                <strong className="tabular">{formatCurrency(totalAmount)}</strong>
-              </div>
-            </>
+                    <div className="cart-row-actions">
+                      <QuantityStepper
+                        name={item.name}
+                        quantity={item.quantity}
+                        onDecrease={() => decreaseItem(item)}
+                        onIncrease={() => addItem(item)}
+                      />
+                      <strong className="cart-row-total tabular">
+                        {formatMoney(item.price * item.quantity)}
+                      </strong>
+                      <button
+                        type="button"
+                        className="cart-remove-btn"
+                        aria-label={`Remove ${item.name}`}
+                        onClick={() => removeItem(item._id)}
+                      >
+                        ×
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
           )}
         </section>
 
+        {cartItems.length > 0 && (
+          <>
+            <section className="card">
+              <h2>Bill Summary</h2>
+              <div className="bill-summary-lines">
+                <p>
+                  <span>Item Total</span>
+                  <span className="tabular">{formatMoney(totalAmount)}</span>
+                </p>
+                <p>
+                  <span>GST</span>
+                  <span className="summary-muted">Calculated at billing</span>
+                </p>
+              </div>
+              <div className="cart-total-row">
+                <span>To Pay</span>
+                <strong className="tabular">{formatCurrency(totalAmount)}</strong>
+              </div>
+            </section>
+
+            <section className="card cooking-note-card">
+              <span aria-hidden="true">📝</span>
+              <input
+                type="text"
+                className="cooking-note-input"
+                aria-label="Cooking instructions"
+                placeholder="Add cooking instructions / note..."
+                value={cookingNote}
+                onChange={(event) => setCookingNote(event.target.value)}
+              />
+            </section>
+          </>
+        )}
+
         {error && (
-          <div style={{ marginBlockEnd: 16 }}>
+          <div className="stack-gap-sm">
             <AlertBanner message={error} onDismiss={() => setError("")} />
           </div>
         )}
+      </main>
 
-        {cartItems.length > 0 && (
+      {cartItems.length > 0 && (
+        <div className="sticky-bottom-bar">
           <button
             type="button"
-            className="btn btn-primary btn-lg btn-block tabular"
+            className="btn btn-primary btn-block sticky-place-btn tabular"
             disabled={placing}
             onClick={() => void placeOrder()}
           >
-            {placing
-              ? "Placing Order..."
-              : `Place Order • ${formatCurrency(totalAmount)}`}
+            <span className="sticky-place-main">
+              {placing
+                ? "Placing Order..."
+                : `Place Order • ${formatCurrency(totalAmount)} →`}
+            </span>
+            <small>Order directly sent to kitchen</small>
           </button>
-        )}
-      </main>
+        </div>
+      )}
     </div>
   );
 }

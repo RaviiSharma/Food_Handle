@@ -10,15 +10,11 @@ test.describe("Admin Orders CRUD & GST Billing", () => {
 
     await page.goto("/admin/orders");
     await expect(page.locator(".order-card")).toHaveCount(3);
-    // Refresh button should be removed
-    await expect(
-      page.getByRole("button", { name: /refresh dashboard data/i }),
-    ).toHaveCount(0);
-    // All 7 order status stat cards should render
-    await expect(page.locator(".stats-grid .stat-card")).toHaveCount(7);
+    // Compact 2x2 KPI summary grid (4 cards)
+    await expect(page.locator(".kpi-2x2 .kpi-mini")).toHaveCount(4);
 
     // Filter chips
-    await page.getByRole("button", { name: "New", exact: true }).click();
+    await page.getByRole("button", { name: /New \(/i }).click();
     await expect(page.locator(".order-card")).toHaveCount(1);
     await expect(page.locator(".order-card")).toContainText("Guest");
 
@@ -28,7 +24,7 @@ test.describe("Admin Orders CRUD & GST Billing", () => {
     await expect(statusDialog).toBeVisible();
     await statusDialog.getByRole("button", { name: /Preparing/i }).click();
 
-    await page.getByRole("button", { name: "Preparing", exact: true }).click();
+    await page.getByRole("button", { name: /Preparing \(/i }).click();
     await expect(page.locator(".order-card")).toHaveCount(1);
 
     // DELETE unbilled order (cancel then confirm)
@@ -41,9 +37,9 @@ test.describe("Admin Orders CRUD & GST Billing", () => {
     await expect(page.getByText("No orders found")).toBeVisible();
 
     // Switch to Completed & generate combined Table 2 bill
-    await page.getByRole("button", { name: "Completed", exact: true }).click();
+    await page.getByRole("button", { name: /Completed \(/i }).click();
     await expect(page.locator(".order-card")).toHaveCount(2);
-    await page.getByRole("link", { name: "Generate Bill" }).first().click();
+    await page.getByRole("link", { name: "Generate GST Bill" }).first().click();
 
     await expect(page).toHaveURL(/\/admin\/bill\/ord-/);
     await expect(page.getByText("Orders to include")).toBeVisible();

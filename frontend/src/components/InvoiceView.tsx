@@ -43,6 +43,7 @@ export default function InvoiceView({ orderId, invoiceId }: InvoiceViewProps) {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [shareNote, setShareNote] = useState("");
 
   useEffect(() => {
     if (!invoiceId) {
@@ -167,6 +168,26 @@ export default function InvoiceView({ orderId, invoiceId }: InvoiceViewProps) {
     }
   }
 
+  async function handleShareInvoice() {
+    if (!invoice) return;
+    const text = `${RESTAURANT.name} Invoice ${invoice.invoiceNumber} — Total ${formatMoney(invoice.total)} (${tableLabel(invoice.tableNumber)})`;
+    try {
+      if (navigator.share) {
+        await navigator.share({
+          title: `Invoice ${invoice.invoiceNumber}`,
+          text,
+          url: window.location.href,
+        });
+      } else if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(`${text}\n${window.location.href}`);
+        setShareNote("Invoice link copied to clipboard.");
+        window.setTimeout(() => setShareNote(""), 2500);
+      }
+    } catch {
+      // User cancelled share
+    }
+  }
+
   const pickedOrders = orders.filter((order) => selected.includes(order._id));
   const draftSubtotal = pickedOrders.reduce(
     (sum, order) => sum + order.totalAmount,
@@ -187,269 +208,310 @@ export default function InvoiceView({ orderId, invoiceId }: InvoiceViewProps) {
   const gstSplit = invoice ? splitGstAmount(invoice.gstAmount) : { cgst: 0, sgst: 0 };
 
   return (
-    <main className="bill-page">
-      <div className="bill-bar no-print">
-        <Link href="/admin/orders" className="bill-back">
-          ← Back to Orders
-        </Link>
-        {invoice && (
-          <button
-            type="button"
-            className="btn btn-primary"
-            disabled={unsaved}
-            onClick={() => window.print()}
-          >
-            Print / Save as PDF
-          </button>
-        )}
-      </div>
+    <div className="invoice-backdrop">
+      <main className="invoice-sheet" id="main-content">
+        <div className="sheet-handle no-print" aria-hidden="true" />
 
-      {loading && <LoadingState title="Loading bill..." />}
-      {error && (
-        <div className="no-print" style={{ marginBlockEnd: 16 }}>
-          <AlertBanner message={error} onDismiss={() => setError("")} />
-        </div>
-      )}
-
-      {!loading && !invoice && orders.length > 0 && (
-        <section className="card no-print">
-          <h2>Orders to include</h2>
-          <p className="card-sub">
-            Untick any order that belongs to a different customer.
-          </p>
-          {orders.map((order) => {
-            const checked = selected.includes(order._id);
-            return (
-              <label key={order._id} className="bill-order-choice">
-                <input
-                  type="checkbox"
-                  checked={checked}
-                  disabled={order.status !== "completed" || order._id === orderId}
-                  onChange={(event) =>
-                    setSelected((current) =>
-                      event.target.checked
-                        ? [...current, order._id]
-                        : current.filter((id) => id !== order._id),
-                    )
-                  }
-                />
-                <span className="bill-order-body">
-                  <span className="bill-order-top">
-                    <span className="bill-tag">
-                      {tableLabel(order.tableNumber)}
-                    </span>
-                    <small>{formatTimeIST(order.createdAt)}</small>
-                    <strong className="tabular">
-                      {formatMoney(order.totalAmount)}
-                    </strong>
-                  </span>
-                  <span className="bill-items-text">
-                    {order.items
-                      .map((item) => `${item.name} × ${item.quantity}`)
-                      .join(", ")}
-                  </span>
-                  {order.status !== "completed" && (
-                    <span className="bill-warn">
-                      Not completed yet ({order.status})
-                    </span>
-                  )}
-                </span>
-              </label>
-            );
-          })}
-
-          {pending.length > 0 && (
-            <div style={{ marginBlockStart: 12 }}>
-              <AlertBanner
-                variant="warning"
-                message="This table has unfinished orders. Complete them first if they belong on the same bill."
-              />
-            </div>
+        <div className="invoice-sheet-top no-print">
+          {invoice ? (
+            <span className="badge badge-available">
+              ✓ Bill Generated
+            </span>
+          ) : (
+            <span className="badge badge-neutral">Draft GST Bill</span>
           )}
-        </section>
-      )}
 
-      {invoice && (
-        <article className="card bill-print">
-          <header className="bill-head">
-            <h1>{RESTAURANT.name}</h1>
-            <p>{RESTAURANT.address}</p>
-            <p>Phone: {RESTAURANT.phone}</p>
-            {invoice.gstin && <p>GSTIN: {invoice.gstin}</p>}
-          </header>
+          <Link
+            href="/admin/orders"
+            className="dialog-close invoice-close-link"
+            aria-label="Back to orders"
+          >
+            ×
+          </Link>
+        </div>
 
-          <p className="bill-meta">
-            <strong>Bill No: {invoice.invoiceNumber}</strong>
-            <br />
-            Date: {formatDateTimeIST(invoice.createdAt)}
-            <br />
-            {tableLabel(invoice.tableNumber)}
-          </p>
+        {loading && <LoadingState title="Loading bill..." />}
+        {error && (
+          <div className="no-print stack-gap-sm">
+            <AlertBanner message={error} onDismiss={() => setError("")} />
+          </div>
+        )}
+        {shareNote && (
+          <div className="no-print stack-gap-sm">
+            <AlertBanner variant="warning" message={shareNote} />
+          </div>
+        )}
 
-          <table className="bill-table">
-            <thead>
-              <tr>
-                <th scope="col">Item</th>
-                <th scope="col">Qty</th>
-                <th scope="col">Price</th>
-                <th scope="col">Amount</th>
-              </tr>
-            </thead>
-            <tbody>
-              {invoice.items.map((item) => (
-                <tr key={`${item.name}-${item.price}`}>
-                  <td>{item.name}</td>
-                  <td className="tabular">{item.quantity}</td>
-                  <td className="tabular">{formatMoney(item.price)}</td>
-                  <td className="tabular">
-                    {formatMoney(item.price * item.quantity)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-
-          <div className="bill-totals">
-            <p>
-              <span>Subtotal</span>
-              <span className="tabular">{formatMoney(invoice.subtotal)}</span>
+        {!loading && !invoice && orders.length > 0 && (
+          <section className="invoice-section no-print">
+            <h2>Orders to include</h2>
+            <p className="card-sub">
+              Untick any order that belongs to a different customer.
             </p>
-            {invoice.gstRate > 0 && (
-              <>
+            {orders.map((order) => {
+              const checked = selected.includes(order._id);
+              return (
+                <label key={order._id} className="bill-order-choice">
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    disabled={order.status !== "completed" || order._id === orderId}
+                    onChange={(event) =>
+                      setSelected((current) =>
+                        event.target.checked
+                          ? [...current, order._id]
+                          : current.filter((id) => id !== order._id),
+                      )
+                    }
+                  />
+                  <span className="bill-order-body">
+                    <span className="bill-order-top">
+                      <span className="bill-tag">
+                        {tableLabel(order.tableNumber)}
+                      </span>
+                      <small>{formatTimeIST(order.createdAt)}</small>
+                      <strong className="tabular">
+                        {formatMoney(order.totalAmount)}
+                      </strong>
+                    </span>
+                    <span className="bill-items-text">
+                      {order.items
+                        .map((item) => `${item.name} × ${item.quantity}`)
+                        .join(", ")}
+                    </span>
+                    {order.status !== "completed" && (
+                      <span className="bill-warn">
+                        Not completed yet ({order.status})
+                      </span>
+                    )}
+                  </span>
+                </label>
+              );
+            })}
+
+            {pending.length > 0 && (
+              <div className="stack-gap-sm">
+                <AlertBanner
+                  variant="warning"
+                  message="This table has unfinished orders. Complete them first if they belong on the same bill."
+                />
+              </div>
+            )}
+          </section>
+        )}
+
+        {invoice && (
+          <article className="bill-print">
+            <div className="invoice-title-block">
+              <h1>GST Invoice #{invoice.invoiceNumber}</h1>
+              <p>
+                {tableLabel(invoice.tableNumber)} • Date:{" "}
+                {formatDateTimeIST(invoice.createdAt)}
+              </p>
+            </div>
+
+            <div className="invoice-biz-row">
+              <div>
+                <strong className="invoice-biz-name">{RESTAURANT.name} BISTRO</strong>
+                {invoice.gstin && <p>GSTIN: {invoice.gstin}</p>}
                 <p>
-                  <span>CGST ({invoice.gstRate / 2}%)</span>
+                  {RESTAURANT.address} • Phone: {RESTAURANT.phone}
+                </p>
+              </div>
+              <div className="invoice-biz-right">
+                <span className="badge badge-crimson-soft">Tax Invoice</span>
+                <p>Customer: Guest / {tableLabel(invoice.tableNumber)}</p>
+              </div>
+            </div>
+
+            <table className="bill-table">
+              <thead>
+                <tr>
+                  <th scope="col">Item</th>
+                  <th scope="col">Qty</th>
+                  <th scope="col">Price</th>
+                  <th scope="col">Amount</th>
+                </tr>
+              </thead>
+              <tbody>
+                {invoice.items.map((item) => (
+                  <tr key={`${item.name}-${item.price}`}>
+                    <td>
+                      <strong>{item.name}</strong>
+                    </td>
+                    <td className="tabular">{item.quantity}</td>
+                    <td className="tabular">{formatMoney(item.price)}</td>
+                    <td className="tabular">
+                      {invoice.paymentStatus === "paid" && (
+                        <span className="paid-dot" aria-hidden="true" />
+                      )}
+                      <strong>{formatMoney(item.price * item.quantity)}</strong>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+
+            {invoice.gstRate > 0 && (
+              <div className="tax-breakup-box">
+                <strong className="tax-breakup-title">
+                  Tax Breakup (GST {invoice.gstRate}%):
+                </strong>
+                <p>
+                  <span>Taxable Value:</span>
+                  <span className="tabular">{formatMoney(invoice.subtotal)}</span>
+                </p>
+                <p>
+                  <span>CGST ({invoice.gstRate / 2}%):</span>
                   <span className="tabular">{formatMoney(gstSplit.cgst)}</span>
                 </p>
                 <p>
-                  <span>SGST ({invoice.gstRate / 2}%)</span>
+                  <span>SGST ({invoice.gstRate / 2}%):</span>
                   <span className="tabular">{formatMoney(gstSplit.sgst)}</span>
                 </p>
-              </>
+                <p className="tax-breakup-total">
+                  <span>Total GST:</span>
+                  <strong className="tabular">{formatMoney(invoice.gstAmount)}</strong>
+                </p>
+              </div>
             )}
-            <p className="bill-grand">
-              <span>Total</span>
-              <span className="tabular">{formatMoney(invoice.total)}</span>
-            </p>
-            <p>
-              <span>Payment</span>
-              <span>
-                {invoice.paymentStatus === "paid"
-                  ? `Paid (${invoice.paymentMethod === "upi" ? "UPI" : "Cash"})`
-                  : "Unpaid"}
-              </span>
-            </p>
-          </div>
-          <p className="bill-thanks">Thank you! Visit again.</p>
-        </article>
-      )}
 
-      {!loading && !locked && (invoice || orders.length > 0) && (
-        <form className="card bill-form no-print" onSubmit={(e) => void save(e)}>
-          <h2>{invoice ? "Update GST or payment" : "Bill details"}</h2>
-
-          <fieldset>
-            <legend>GST</legend>
-            <div className="bill-chips">
-              {["", "5", "18"].map((value) => (
-                <button
-                  key={value || "none"}
-                  type="button"
-                  aria-pressed={form.gstRate === value}
-                  className={`chip${form.gstRate === value ? " is-active" : ""}`}
-                  onClick={() =>
-                    setForm((current) => ({ ...current, gstRate: value }))
-                  }
+            <div className="bill-totals">
+              <p>
+                <span>Subtotal</span>
+                <span className="tabular">{formatMoney(invoice.subtotal)}</span>
+              </p>
+              <p>
+                <span>Taxes (CGST + SGST)</span>
+                <span className="tabular">{formatMoney(invoice.gstAmount)}</span>
+              </p>
+              <p className="bill-grand">
+                <span>Grand Total: {formatMoney(invoice.total)}</span>
+                <span
+                  className={`badge ${
+                    invoice.paymentStatus === "paid"
+                      ? "badge-available"
+                      : "badge-status-new"
+                  }`}
                 >
-                  {value ? `${value}%` : "No GST"}
-                </button>
-              ))}
-              <input
-                type="number"
-                className="input tabular"
-                min="0"
-                max={LIMITS.MAX_GST_RATE}
-                step="0.01"
-                placeholder="Other %"
-                aria-label="GST percent"
-                value={form.gstRate}
-                onChange={(event) =>
-                  setForm((current) => ({
-                    ...current,
-                    gstRate: event.target.value,
-                  }))
-                }
-              />
+                  {invoice.paymentStatus === "paid"
+                    ? `✓ Paid (${invoice.paymentMethod === "upi" ? "UPI" : "Cash"})`
+                    : "Unpaid"}
+                </span>
+              </p>
             </div>
 
-            {rate > 0 && (
-              <input
-                className="input"
-                maxLength={LIMITS.MAX_GSTIN_LENGTH}
-                placeholder="GSTIN"
-                aria-label="GSTIN"
-                value={form.gstin}
-                onChange={(event) =>
-                  setForm((current) => ({
-                    ...current,
-                    gstin: event.target.value,
-                  }))
-                }
-              />
-            )}
-          </fieldset>
-
-          <fieldset>
-            <legend>Payment status</legend>
-            <div className="bill-choices">
-              {(
-                [
-                  ["unpaid", "⏳", "Unpaid"],
-                  ["paid", "✅", "Paid"],
-                ] as const
-              ).map(([value, icon, label]) => (
-                <label key={value} className="bill-choice-card">
-                  <input
-                    type="radio"
-                    name="paymentStatus"
-                    value={value}
-                    checked={form.paymentStatus === value}
-                    onChange={() =>
-                      setForm((current) => ({
-                        ...current,
-                        paymentStatus: value,
-                        paymentMethod: "",
-                      }))
-                    }
-                  />
-                  <span>
-                    <span aria-hidden="true">{icon}</span> {label}
-                  </span>
-                </label>
-              ))}
+            <div className="invoice-actions-pair no-print">
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm btn-block"
+                disabled={unsaved}
+                onClick={() => window.print()}
+              >
+                🖨️ Print Bill
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm btn-block"
+                onClick={() => void handleShareInvoice()}
+              >
+                ↗ Share Invoice
+              </button>
             </div>
-          </fieldset>
 
-          {form.paymentStatus === "paid" && (
+            <button
+              type="button"
+              className="btn btn-primary btn-block sticky-place-btn no-print tabular"
+              disabled={unsaved}
+              onClick={() => window.print()}
+            >
+              <span className="sticky-place-main">
+                Print / Save as PDF
+              </span>
+              <small>Total {formatMoney(invoice.total)} • {tableLabel(invoice.tableNumber)}</small>
+            </button>
+
+            <p className="invoice-footnote">
+              GST registered restaurant • Powered by {RESTAURANT.name} Bistro POS
+            </p>
+          </article>
+        )}
+
+        {!loading && !locked && (invoice || orders.length > 0) && (
+          <form className="bill-form invoice-edit-box no-print" onSubmit={(e) => void save(e)}>
+            <h2>{invoice ? "Update GST or payment" : "Bill details"}</h2>
+
             <fieldset>
-              <legend>Paid by</legend>
+              <legend>GST</legend>
+              <div className="bill-chips">
+                {["", "5", "18"].map((value) => (
+                  <button
+                    key={value || "none"}
+                    type="button"
+                    aria-pressed={form.gstRate === value}
+                    className={`chip${form.gstRate === value ? " is-active" : ""}`}
+                    onClick={() =>
+                      setForm((current) => ({ ...current, gstRate: value }))
+                    }
+                  >
+                    {value ? `${value}%` : "No GST"}
+                  </button>
+                ))}
+                <input
+                  type="number"
+                  className="input tabular"
+                  min="0"
+                  max={LIMITS.MAX_GST_RATE}
+                  step="0.01"
+                  placeholder="Other %"
+                  aria-label="GST percent"
+                  value={form.gstRate}
+                  onChange={(event) =>
+                    setForm((current) => ({
+                      ...current,
+                      gstRate: event.target.value,
+                    }))
+                  }
+                />
+              </div>
+
+              {rate > 0 && (
+                <input
+                  className="input"
+                  maxLength={LIMITS.MAX_GSTIN_LENGTH}
+                  placeholder="GSTIN"
+                  aria-label="GSTIN"
+                  value={form.gstin}
+                  onChange={(event) =>
+                    setForm((current) => ({
+                      ...current,
+                      gstin: event.target.value,
+                    }))
+                  }
+                />
+              )}
+            </fieldset>
+
+            <fieldset>
+              <legend>Payment status</legend>
               <div className="bill-choices">
                 {(
                   [
-                    ["cash", "💵", "Cash"],
-                    ["upi", "📱", "UPI"],
+                    ["unpaid", "⏳", "Unpaid"],
+                    ["paid", "✅", "Paid"],
                   ] as const
                 ).map(([value, icon, label]) => (
                   <label key={value} className="bill-choice-card">
                     <input
                       type="radio"
-                      name="paymentMethod"
+                      name="paymentStatus"
                       value={value}
-                      required
-                      checked={form.paymentMethod === value}
+                      checked={form.paymentStatus === value}
                       onChange={() =>
                         setForm((current) => ({
                           ...current,
-                          paymentMethod: value,
+                          paymentStatus: value,
+                          paymentMethod: "",
                         }))
                       }
                     />
@@ -460,42 +522,81 @@ export default function InvoiceView({ orderId, invoiceId }: InvoiceViewProps) {
                 ))}
               </div>
             </fieldset>
-          )}
 
-          {!invoice && (
-            <div className="bill-summary bill-totals">
-              <p>
-                <span>Subtotal</span>
-                <span className="tabular">{formatMoney(draftSubtotal)}</span>
-              </p>
-              {rate > 0 && (
+            {form.paymentStatus === "paid" && (
+              <fieldset>
+                <legend>Paid by</legend>
+                <div className="bill-choices">
+                  {(
+                    [
+                      ["cash", "💵", "Cash"],
+                      ["upi", "📱", "UPI"],
+                    ] as const
+                  ).map(([value, icon, label]) => (
+                    <label key={value} className="bill-choice-card">
+                      <input
+                        type="radio"
+                        name="paymentMethod"
+                        value={value}
+                        required
+                        checked={form.paymentMethod === value}
+                        onChange={() =>
+                          setForm((current) => ({
+                            ...current,
+                            paymentMethod: value,
+                          }))
+                        }
+                      />
+                      <span>
+                        <span aria-hidden="true">{icon}</span> {label}
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+            )}
+
+            {!invoice && (
+              <div className="bill-summary bill-totals">
                 <p>
-                  <span>GST ({rate}%)</span>
-                  <span className="tabular">{formatMoney(draftGst)}</span>
+                  <span>Subtotal</span>
+                  <span className="tabular">{formatMoney(draftSubtotal)}</span>
                 </p>
-              )}
-              <p className="bill-grand">
-                <span>To pay</span>
-                <span className="tabular">
-                  {formatMoney(draftSubtotal + draftGst)}
-                </span>
-              </p>
-            </div>
-          )}
+                {rate > 0 && (
+                  <p>
+                    <span>GST ({rate}%)</span>
+                    <span className="tabular">{formatMoney(draftGst)}</span>
+                  </p>
+                )}
+                <p className="bill-grand">
+                  <span>To pay</span>
+                  <span className="tabular">
+                    {formatMoney(draftSubtotal + draftGst)}
+                  </span>
+                </p>
+              </div>
+            )}
 
-          <button
-            type="submit"
-            className="btn btn-primary btn-lg btn-block"
-            disabled={saving}
-          >
-            {saving
-              ? "Saving..."
-              : invoice
-                ? "Save changes"
-                : "Generate Bill"}
-          </button>
-        </form>
-      )}
-    </main>
+            <button
+              type="submit"
+              className="btn btn-primary btn-block btn-lg"
+              disabled={saving}
+            >
+              {saving
+                ? "Saving..."
+                : invoice
+                  ? "Save changes"
+                  : "Generate Bill"}
+            </button>
+          </form>
+        )}
+
+        <div className="invoice-back-footer no-print">
+          <Link href="/admin/orders" className="bill-back">
+            ← Back to Orders
+          </Link>
+        </div>
+      </main>
+    </div>
   );
 }

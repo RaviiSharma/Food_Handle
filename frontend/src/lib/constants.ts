@@ -8,18 +8,17 @@ export const RESTAURANT = {
 } as const;
 
 export const CATEGORIES = [
-  "Egg",
-  "Chicken",
-  "Paneer",
-  "Mushroom",
-  "Chinese",
+  "Starters",
+  "Main Course",
+  "Breads",
+  "Snacks & Fast Food",
   "South Indian",
-  "Pizza & Burger",
-  "Snacks",
-  "Fast Food",
-  "Ice Cream",
+  "Chinese",
   "Drinks",
+  "Desserts",
 ] as const;
+
+export type MenuCategory = (typeof CATEGORIES)[number];
 
 export const ORDER_STATUSES: readonly OrderStatus[] = [
   "new",

@@ -4,8 +4,13 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { ApiEnvelope, TrackedOrder } from "@/types";
 import api, { getApiErrorStatus } from "@/lib/api";
-import { STATUS_META, STORAGE_KEYS, TRACKING_STEPS } from "@/lib/constants";
-import { capitalize, tableLabel } from "@/lib/format";
+import {
+  RESTAURANT,
+  STATUS_META,
+  STORAGE_KEYS,
+  TRACKING_STEPS,
+} from "@/lib/constants";
+import { capitalize, formatDateTimeIST, tableLabel } from "@/lib/format";
 import { readStorage } from "@/lib/storage";
 import AlertBanner from "./AlertBanner";
 import CustomerHeader from "./CustomerHeader";
@@ -83,6 +88,7 @@ export default function OrderStatusView() {
     (step) => step.value === order?.status,
   );
   const isCancelled = order?.status === "cancelled";
+  const isLive = Boolean(order && !["completed", "cancelled"].includes(order.status));
   const meta = STATUS_META.find((item) => item.value === order?.status);
 
   return (
@@ -93,6 +99,11 @@ export default function OrderStatusView() {
         <div className="page-heading">
           <span className="eyebrow">Order tracking</span>
           <h1>Your Order Status</h1>
+          {isLive && (
+            <p className="live-indicator">
+              <span className="live-dot" aria-hidden="true" /> Live Updates
+            </p>
+          )}
         </div>
 
         {loading && !order && (
@@ -104,73 +115,103 @@ export default function OrderStatusView() {
         {error && !order && !loading && (
           <section className="card status-card">
             <p className="card-sub">{error}</p>
-            <Link href="/menu" className="btn btn-primary">
+            <Link href="/menu" className="btn btn-primary btn-sm">
               Back to Menu
             </Link>
           </section>
         )}
 
         {order && (
-          <section className="card status-card">
-            <div className="status-card-top">
-              <div>
-                <span className="status-card-label">Current status</span>
-                <h2 className={`status-card-title${isCancelled ? " is-cancelled" : ""}`}>
-                  <span role="status" aria-live="polite">
-                    {meta?.icon} {capitalize(order.status)}
-                  </span>
-                </h2>
-              </div>
-
-              {order.tableNumber && (
-                <span className="bill-tag">{tableLabel(order.tableNumber)}</span>
-              )}
-            </div>
-
-            <p className="card-sub">
-              {meta?.customerMessage ?? "Your order status has been updated."}
-            </p>
-
-            {!isCancelled ? (
-              <ol className="status-steps" aria-label="Order progress">
-                {TRACKING_STEPS.map((step, index) => (
-                  <li
-                    key={step.value}
-                    className={index <= currentStep ? "is-complete" : ""}
-                    aria-current={index === currentStep ? "step" : undefined}
-                  >
-                    <span className="status-dot" aria-hidden="true">
-                      ✓
+          <>
+            <section className="card status-card">
+              <div className="status-card-top">
+                <div>
+                  <span className="status-card-label">Current status</span>
+                  <h2 className={`status-card-title${isCancelled ? " is-cancelled" : ""}`}>
+                    <span role="status" aria-live="polite">
+                      {meta?.icon} {capitalize(order.status)}
                     </span>
-                    <span>{step.label}</span>
-                  </li>
-                ))}
-              </ol>
-            ) : (
-              <div style={{ marginBlock: 16 }}>
-                <AlertBanner
-                  variant="warning"
-                  message="Please speak with restaurant staff if you need help."
-                />
-              </div>
-            )}
+                  </h2>
+                  {meta?.hint && <p className="status-hint-sub">{meta.hint}</p>}
+                </div>
 
-            {error && (
-              <div style={{ marginBlock: 14 }}>
-                <AlertBanner variant="warning" message={error} />
+                {order.tableNumber && (
+                  <span className="status-table-pill">
+                    {tableLabel(order.tableNumber)}
+                  </span>
+                )}
               </div>
-            )}
 
-            {!["completed", "cancelled"].includes(order.status) && (
-              <p className="status-refresh-note">
-                This page checks for updates automatically every 5 seconds.
+              <p className="status-desc">
+                {meta?.customerMessage ?? "Your order status has been updated."}
               </p>
-            )}
 
-            <Link href="/menu" className="btn btn-primary btn-lg">
-              Order More Food
+              {!isCancelled ? (
+                <ol className="status-steps" aria-label="Order progress">
+                  {TRACKING_STEPS.map((step, index) => (
+                    <li
+                      key={step.value}
+                      className={index <= currentStep ? "is-complete" : ""}
+                      aria-current={index === currentStep ? "step" : undefined}
+                    >
+                      <span className="status-dot" aria-hidden="true">
+                        ✓
+                      </span>
+                      <span>{step.label}</span>
+                    </li>
+                  ))}
+                </ol>
+              ) : (
+                <div className="stack-gap-sm">
+                  <AlertBanner
+                    variant="warning"
+                    message="Please speak with restaurant staff if you need help."
+                  />
+                </div>
+              )}
+
+              {error && (
+                <div className="stack-gap-sm">
+                  <AlertBanner variant="warning" message={error} />
+                </div>
+              )}
+
+              {isLive && (
+                <p className="status-refresh-note">
+                  <span aria-hidden="true">↻</span> Checks automatically every 5 seconds
+                </p>
+              )}
+            </section>
+
+            <section className="card order-details-card">
+              <h2>Order Details</h2>
+              <div className="detail-row">
+                <span>Dining Table</span>
+                <strong>{tableLabel(order.tableNumber)}</strong>
+              </div>
+              {order.createdAt && (
+                <div className="detail-row">
+                  <span>Placed On</span>
+                  <span className="tabular">{formatDateTimeIST(order.createdAt)}</span>
+                </div>
+              )}
+              <div className="detail-row detail-row-last">
+                <span>Status</span>
+                <span className={`badge badge-status-${order.status}`}>
+                  {capitalize(order.status)}
+                </span>
+              </div>
+            </section>
+
+            <Link href="/menu" className="btn btn-primary btn-block btn-lg">
+              <span aria-hidden="true">🍴</span> Order More Food
             </Link>
-          </section>
+
+            <p className="tracking-footer-note">
+              {order.tableNumber ? `Table ${order.tableNumber} • ` : ""}
+              {RESTAURANT.name} • Phone: {RESTAURANT.phone}
+            </p>
+          </>
         )}
       </main>
     </div>

@@ -137,26 +137,22 @@ describe("Admin dashboard views", () => {
       </AdminDashboardProvider>,
     );
 
-    await screen.findByText("Veg Pizza");
-    // Refresh button should be completely removed
-    expect(
-      screen.queryByRole("button", { name: /refresh dashboard data/i }),
-    ).not.toBeInTheDocument();
+    await screen.findByText(/Veg Pizza/i);
 
-    // All 7 status stat cards should be present
+    // Compact 2x2 KPI grid should show all 4 summary cards
     const summary = screen.getByRole("region", { name: "Order summary" });
-    for (const label of ["Total Orders", "New", "Accepted", "Preparing", "Ready", "Completed", "Cancelled"]) {
+    for (const label of ["Total Orders", "New Orders", "Preparing", "Completed"]) {
       expect(within(summary).getByText(label)).toBeInTheDocument();
     }
 
-    expect(screen.getByRole("link", { name: "Generate Bill" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Generate GST Bill" })).toHaveAttribute(
       "href",
       "/admin/bill/o1",
     );
 
-    await user.click(screen.getByRole("button", { name: "New" }));
-    expect(screen.queryByText("Veg Pizza")).not.toBeInTheDocument();
-    expect(screen.getByText("Pani Puri")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /New \(/i }));
+    expect(screen.queryByText(/Veg Pizza/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/Pani Puri/i)).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Delete" }));
     const dialog = screen.getByRole("dialog");
@@ -164,7 +160,7 @@ describe("Admin dashboard views", () => {
     await waitFor(() => expect(mockApi.delete).toHaveBeenCalledWith("/orders/o2"));
   });
 
-  it("AdminMenuView includes Pizza & Burger and redirects to login on 401 delete", async () => {
+  it("AdminMenuView uses the exact 8 categories and redirects to login on 401 delete", async () => {
     const user = userEvent.setup();
     currentPathname = "/admin/menu";
     mockApi.get.mockImplementation(async (url: string) => {
@@ -183,9 +179,22 @@ describe("Admin dashboard views", () => {
     );
 
     await screen.findByText("Veg Pizza");
+    await user.click(screen.getByRole("button", { name: "+ Add New Item" }));
     const select = screen.getByLabelText("Category *");
-    expect(within(select).getByRole("option", { name: "Pizza & Burger" })).toBeInTheDocument();
-    expect(within(select).getByRole("option", { name: "Snacks" })).toBeInTheDocument();
+    const optionNames = within(select)
+      .getAllByRole("option")
+      .map((opt) => opt.textContent);
+    expect(optionNames).toEqual([
+      "Starters",
+      "Main Course",
+      "Breads",
+      "Snacks & Fast Food",
+      "South Indian",
+      "Chinese",
+      "Drinks",
+      "Desserts",
+    ]);
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
 
     await user.click(screen.getByRole("button", { name: "Delete Veg Pizza" }));
     const dialog = screen.getByRole("dialog");
@@ -227,13 +236,15 @@ describe("Admin dashboard views", () => {
     fireEvent.error(img);
     await waitFor(() => expect(screen.queryByAltText("Dish 1")).not.toBeInTheDocument());
 
-    // Reject non-image / SVG file upload
+    // Open Add New Item modal to test file upload validation
+    await user.click(screen.getByRole("button", { name: "+ Add New Item" }));
     const fileInput = screen.getByLabelText("Food Image");
     const svgFile = new File(["<svg/>"], "bad.svg", { type: "image/svg+xml" });
     fireEvent.change(fileInput, { target: { files: [svgFile] } });
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Only JPG, PNG, WebP, or GIF image files are allowed.",
     );
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
 
     // Next page shows items 21-25
     await user.click(screen.getByRole("button", { name: "Next ›" }));
@@ -274,9 +285,9 @@ describe("Admin dashboard views", () => {
     await user.clear(input);
     await user.type(input, "1");
     await user.click(screen.getByRole("button", { name: "Generate QR Codes" }));
-    expect(await screen.findByText("Table 1")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Table 1" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Generate QR Codes" })).toHaveClass("btn-sm");
-    expect(screen.getByRole("button", { name: /Download QR/i })).toHaveClass("btn-sm");
+    expect(screen.getByRole("button", { name: /Download/i })).toHaveClass("btn-xs");
   });
 
   it("InvoiceView shows print button disabled when unsaved changes exist and locks paid invoices", async () => {
@@ -302,7 +313,7 @@ describe("Admin dashboard views", () => {
     });
 
     render(<InvoiceView invoiceId="inv1" />);
-    const printBtn = await screen.findByRole("button", { name: "Print / Save as PDF" });
+    const printBtn = await screen.findByRole("button", { name: /Print \/ Save as PDF/i });
     expect(printBtn).toBeEnabled();
 
     await user.click(screen.getByRole("button", { name: "18%" }));

@@ -1,10 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { ApiEnvelope, Order, OrderStatus } from "@/types";
 import api, { getApiErrorMessage } from "@/lib/api";
-import { ORDER_STATUSES, STATUS_META } from "@/lib/constants";
+import { ORDER_STATUSES } from "@/lib/constants";
 import { capitalize, formatCurrency, formatDateTimeIST, tableLabel } from "@/lib/format";
 import { useAdminDashboard } from "./AdminDashboardContext";
 import ConfirmDialog from "./ConfirmDialog";
@@ -12,31 +12,36 @@ import EmptyState from "./EmptyState";
 import StatusPicker from "./StatusPicker";
 
 export default function AdminOrdersView() {
-  const { orders, setOrders, setError, handleAuthFailure } = useAdminDashboard();
+  const { orders, setOrders, setError, setRightAction, handleAuthFailure } =
+    useAdminDashboard();
   const [filter, setFilter] = useState<"all" | OrderStatus>("all");
   const [pendingDelete, setPendingDelete] = useState<Order | null>(null);
   const [deleting, setDeleting] = useState(false);
+
+  // Use default compact refresh button in topbar on Orders
+  useEffect(() => {
+    setRightAction(null);
+  }, [setRightAction]);
 
   const filteredOrders = useMemo(() => {
     if (filter === "all") return orders;
     return orders.filter((order) => order.status === filter);
   }, [orders, filter]);
 
-  const statCards = useMemo(() => {
-    const byStatus = new Map<OrderStatus, number>();
+  const statusCounts = useMemo(() => {
+    const map = new Map<OrderStatus, number>();
     for (const order of orders) {
-      byStatus.set(order.status, (byStatus.get(order.status) ?? 0) + 1);
+      map.set(order.status, (map.get(order.status) ?? 0) + 1);
     }
-    return [
-      { key: "total", label: "Total Orders", icon: "📦", value: orders.length },
-      ...STATUS_META.map((meta) => ({
-        key: meta.value,
-        label: meta.label,
-        icon: meta.icon,
-        value: byStatus.get(meta.value) ?? 0,
-      })),
-    ];
+    return map;
   }, [orders]);
+
+  const kpiCards = [
+    { key: "total", label: "Total Orders", icon: "📦", value: orders.length },
+    { key: "new", label: "New Orders", icon: "🔔", value: statusCounts.get("new") ?? 0, dot: true },
+    { key: "preparing", label: "Preparing", icon: "⏱", value: statusCounts.get("preparing") ?? 0 },
+    { key: "completed", label: "Completed", icon: "✓", value: statusCounts.get("completed") ?? 0 },
+  ];
 
   async function updateStatus(orderId: string, status: OrderStatus) {
     try {
@@ -84,39 +89,66 @@ export default function AdminOrdersView() {
     }
   }
 
+  const newCount = statusCounts.get("new") ?? 0;
+
   return (
     <>
-      <section className="stats-grid" aria-label="Order summary">
-        {statCards.map((stat) => (
-          <article key={stat.key} className="stat-card" data-status={stat.key}>
-            <span className="stat-icon" aria-hidden="true">{stat.icon}</span>
-            <div>
-              <small>{stat.label}</small>
-              <strong className="tabular">{stat.value}</strong>
-            </div>
+      <section className="kpi-2x2" aria-label="Order summary">
+        {kpiCards.map((stat) => (
+          <article key={stat.key} className="kpi-mini" data-status={stat.key}>
+            <span className="kpi-mini-label">
+              <span className="kpi-mini-icon" aria-hidden="true">
+                {stat.icon}
+              </span>
+              {stat.label}
+            </span>
+            <strong className="kpi-mini-val tabular">
+              {stat.value}
+              {stat.dot && stat.value > 0 && (
+                <span className="kpi-live-dot" aria-hidden="true" />
+              )}
+            </strong>
           </article>
         ))}
       </section>
 
-      <div className="toolbar">
+      <div className="section-head-compact">
         <div>
-          <h2>Customer Orders</h2>
+          <div className="title-with-pill">
+            <h2>Customer Orders</h2>
+            {newCount > 0 && (
+              <span className="live-pill tabular">
+                <span className="live-dot" aria-hidden="true" /> Live ({newCount})
+              </span>
+            )}
+          </div>
           <p>Manage incoming restaurant orders.</p>
         </div>
+      </div>
 
-        <div className="filter-chips" role="group" aria-label="Filter orders by status">
-          {(["all", ...ORDER_STATUSES] as const).map((status) => (
-            <button
-              key={status}
-              type="button"
-              className={`chip${filter === status ? " is-active" : ""}`}
-              aria-pressed={filter === status}
-              onClick={() => setFilter(status)}
-            >
-              {capitalize(status)}
-            </button>
-          ))}
-        </div>
+      <div className="filter-chips" role="group" aria-label="Filter orders by status">
+        <button
+          type="button"
+          className={`chip${filter === "all" ? " is-active" : ""}`}
+          aria-pressed={filter === "all"}
+          onClick={() => setFilter("all")}
+        >
+          All
+        </button>
+        {ORDER_STATUSES.map((status) => (
+          <button
+            key={status}
+            type="button"
+            className={`chip${filter === status ? " is-active" : ""}`}
+            aria-pressed={filter === status}
+            onClick={() => setFilter(status)}
+          >
+            {capitalize(status)}{" "}
+            <span className="chip-count tabular">
+              ({statusCounts.get(status) ?? 0})
+            </span>
+          </button>
+        ))}
       </div>
 
       {filteredOrders.length === 0 ? (
@@ -129,6 +161,10 @@ export default function AdminOrdersView() {
         <div className="orders-grid">
           {filteredOrders.map((order) => {
             const label = tableLabel(order.tableNumber);
+            const itemSummary = order.items
+              .map((item) => `${item.name} (×${item.quantity})`)
+              .join(", ");
+
             return (
               <article
                 key={order._id}
@@ -137,66 +173,63 @@ export default function AdminOrdersView() {
               >
                 <div className="order-card-head">
                   <span className="order-table-title">{label}</span>
-                  <span className="order-time">
-                    {formatDateTimeIST(order.createdAt)}
-                  </span>
+                  <div className="order-head-right">
+                    <span className="order-time">
+                      {formatDateTimeIST(order.createdAt)}
+                    </span>
+                    <span className={`badge badge-status-${order.status}`}>
+                      {capitalize(order.status)}
+                    </span>
+                  </div>
                 </div>
 
-                <div className="order-lines">
-                  {order.items.map((item, idx) => (
-                    <div className="order-line" key={`${item.name}-${idx}`}>
-                      <div>
-                        <strong>{item.name}</strong>
-                        <small className="tabular">
-                          {formatCurrency(item.price)} × {item.quantity}
-                        </small>
-                      </div>
-                      <strong className="tabular">
-                        {formatCurrency(item.price * item.quantity)}
-                      </strong>
-                    </div>
-                  ))}
-                </div>
-
-                <div className="order-card-foot">
-                  <div className="order-total-col">
-                    <small>Total</small>
-                    <strong className="tabular">
+                <div className="order-body-compact">
+                  <div className="order-summary-row">
+                    <span className="order-items-line">{itemSummary}</span>
+                    <strong className="tabular order-line-amount">
                       {formatCurrency(order.totalAmount)}
                     </strong>
                   </div>
+                  <p className="order-total-line tabular">
+                    Total: <strong>{formatCurrency(order.totalAmount)}</strong>
+                  </p>
+                </div>
 
-                  <div className="order-actions">
-                    {(order.invoiceId || order.status === "completed") && (
-                      <Link
-                        className="btn btn-primary btn-sm"
-                        href={
-                          order.invoiceId
-                            ? `/admin/invoice/${order.invoiceId}`
-                            : `/admin/bill/${order._id}`
-                        }
-                      >
-                        {order.invoiceId ? "View Bill" : "Generate Bill"}
-                      </Link>
-                    )}
+                <div className="order-actions">
+                  {order.invoiceId ? (
+                    <Link
+                      className="btn btn-primary btn-xs"
+                      href={`/admin/invoice/${order.invoiceId}`}
+                    >
+                      View Bill
+                    </Link>
+                  ) : null}
 
-                    <StatusPicker
-                      value={order.status}
-                      title={label}
-                      disabled={Boolean(order.invoiceId)}
-                      onChange={(status) => void updateStatus(order._id, status)}
-                    />
+                  <StatusPicker
+                    value={order.status}
+                    title={label}
+                    disabled={Boolean(order.invoiceId)}
+                    onChange={(status) => void updateStatus(order._id, status)}
+                  />
 
-                    {!order.invoiceId && (
-                      <button
-                        type="button"
-                        className="btn btn-danger btn-sm"
-                        onClick={() => setPendingDelete(order)}
-                      >
-                        Delete
-                      </button>
-                    )}
-                  </div>
+                  {!order.invoiceId && (
+                    <button
+                      type="button"
+                      className="btn btn-danger btn-xs"
+                      onClick={() => setPendingDelete(order)}
+                    >
+                      Delete
+                    </button>
+                  )}
+
+                  {!order.invoiceId && order.status === "completed" && (
+                    <Link
+                      className="btn btn-secondary btn-xs"
+                      href={`/admin/bill/${order._id}`}
+                    >
+                      Generate GST Bill
+                    </Link>
+                  )}
                 </div>
               </article>
             );

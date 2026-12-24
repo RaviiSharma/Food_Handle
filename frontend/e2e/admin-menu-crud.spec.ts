@@ -13,6 +13,18 @@ test.describe("Admin Menu CRUD operations", () => {
     await expect(page.getByText("Masala Dosa")).toBeVisible();
     await expect(page.getByText("Hidden Special")).toBeVisible();
 
+    // Verify "+ Add New Item" button does not overlap pagination
+    const addBtnBox = await page.getByRole("button", { name: "+ Add New Item" }).boundingBox();
+    const paginationBox = await page.locator(".pagination").boundingBox();
+    expect(addBtnBox).not.toBeNull();
+    expect(paginationBox).not.toBeNull();
+    if (addBtnBox && paginationBox) {
+      expect(addBtnBox.y).toBeGreaterThanOrEqual(paginationBox.y + paginationBox.height - 1);
+    }
+
+    // Open Add New Item modal
+    await page.getByRole("button", { name: "+ Add New Item" }).click();
+
     // Validation error: missing name
     await page.getByRole("button", { name: "Create Food" }).click();
     await expect(page.locator(".alert")).toContainText("Food name is required.");
@@ -40,18 +52,18 @@ test.describe("Admin Menu CRUD operations", () => {
     });
     await expect(page.getByAltText("Uploaded food preview")).toBeVisible();
 
-    // CREATE new Pizza & Burger item
+    // CREATE new Snacks & Fast Food item
     await page.getByLabel("Food Name *").fill("Cheese Burst Pizza");
-    await page.getByLabel("Category *").selectOption("Pizza & Burger");
+    await page.getByLabel("Category *").selectOption("Snacks & Fast Food");
     await page.getByLabel("Price (₹) *").fill("250");
     await page.getByLabel("Description").fill("Extra cheese wood-fired veg pizza.");
     await page.getByRole("button", { name: "Create Food" }).click();
 
-    await expect(page.locator(".admin-menu-row", { hasText: "Cheese Burst Pizza" })).toBeVisible();
+    await expect(page.locator(".dish-row-card", { hasText: "Cheese Burst Pizza" })).toBeVisible();
 
     // READ & SEARCH
     await page.getByLabel("Search menu items").fill("Cheese Burst");
-    await expect(page.locator(".admin-menu-row")).toHaveCount(1);
+    await expect(page.locator(".dish-row-card")).toHaveCount(1);
     await page.getByRole("button", { name: "Clear search" }).click();
 
     // UPDATE price & description
@@ -61,9 +73,8 @@ test.describe("Admin Menu CRUD operations", () => {
     await page.getByLabel("Description").fill("Updated extra cheese crust.");
     await page.getByRole("button", { name: "Update Food" }).click();
 
-    const updatedRow = page.locator(".admin-menu-row", { hasText: "Cheese Burst Pizza" });
+    const updatedRow = page.locator(".dish-row-card", { hasText: "Cheese Burst Pizza" });
     await expect(updatedRow).toContainText("275");
-    await expect(updatedRow).toContainText("Updated extra cheese crust.");
 
     // Verify change reflects on customer /menu
     await page.goto("/menu");

@@ -25,6 +25,7 @@ interface AdminDashboardContextValue {
   orders: Order[];
   setOrders: React.Dispatch<React.SetStateAction<Order[]>>;
   setError: (message: string) => void;
+  setRightAction: (node: React.ReactNode | null) => void;
   refresh: () => Promise<void>;
   handleAuthFailure: (error: unknown) => boolean;
 }
@@ -44,6 +45,7 @@ export function AdminDashboardProvider({
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [rightAction, setRightAction] = useState<React.ReactNode | null>(null);
 
   const handleAuthFailure = useCallback((requestError: unknown): boolean => {
     if (isAuthError(requestError)) {
@@ -118,6 +120,7 @@ export function AdminDashboardProvider({
       orders,
       setOrders,
       setError,
+      setRightAction,
       refresh,
       handleAuthFailure,
     }),
@@ -130,7 +133,11 @@ export function AdminDashboardProvider({
 
   return (
     <AdminDashboardContext.Provider value={value}>
-      <AdminShell newOrdersCount={newOrdersCount}>
+      <AdminShell
+        newOrdersCount={newOrdersCount}
+        rightAction={rightAction}
+        onRefresh={() => void refresh()}
+      >
         {error && <AlertBanner message={error} onDismiss={() => setError("")} />}
         {children}
       </AdminShell>

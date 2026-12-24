@@ -8,14 +8,16 @@ import { removeStorage } from "@/lib/storage";
 
 interface AdminShellProps {
   newOrdersCount?: number;
+  onRefresh?: () => void;
+  rightAction?: React.ReactNode;
   children: React.ReactNode;
 }
 
 const NAV_ITEMS = [
-  { href: "/admin/orders", label: "Orders", icon: "📦", badge: true },
-  { href: "/admin/history", label: "Order History", icon: "📋", badge: false },
-  { href: "/admin/menu", label: "Menu Management", icon: "🍔", badge: false },
-  { href: "/admin/qr", label: "Table QR Codes", icon: "📱", badge: false },
+  { href: "/admin/orders", label: "Orders", shortLabel: "Orders", icon: "📋", badge: true },
+  { href: "/admin/history", label: "Order History", shortLabel: "History", icon: "🕘", badge: false },
+  { href: "/admin/menu", label: "Menu Management", shortLabel: "Menu", icon: "📖", badge: false },
+  { href: "/admin/qr", label: "Table QR Codes", shortLabel: "QR Codes", icon: "▦", badge: false },
 ] as const;
 
 const TITLES: Record<string, string> = {
@@ -27,6 +29,8 @@ const TITLES: Record<string, string> = {
 
 export default function AdminShell({
   newOrdersCount = 0,
+  onRefresh,
+  rightAction,
   children,
 }: AdminShellProps) {
   const pathname = usePathname();
@@ -85,7 +89,7 @@ export default function AdminShell({
                 className={`admin-nav-item${active ? " is-active" : ""}`}
                 aria-current={active ? "page" : undefined}
               >
-                <span aria-hidden="true">{item.icon}</span>
+                <span className="nav-glyph" aria-hidden="true">{item.icon}</span>
                 <span>{item.label}</span>
                 {item.badge && newOrdersCount > 0 && (
                   <b className="order-badge tabular" aria-label={`${newOrdersCount} new orders`}>
@@ -99,11 +103,11 @@ export default function AdminShell({
 
         <div className="admin-sidebar-footer">
           <Link href="/menu" className="admin-nav-item">
-            <span aria-hidden="true">🏠</span>
+            <span className="nav-glyph" aria-hidden="true">🏠</span>
             <span>View Menu</span>
           </Link>
           <button type="button" className="admin-nav-item" onClick={handleLogout}>
-            <span aria-hidden="true">🚪</span>
+            <span className="nav-glyph" aria-hidden="true">🚪</span>
             <span>Logout</span>
           </button>
         </div>
@@ -121,20 +125,24 @@ export default function AdminShell({
             >
               ☰
             </button>
-            <div>
+            <div className="topbar-title-stack">
+              <span className="topbar-kicker">{RESTAURANT.name}</span>
               <h1>{pageTitle}</h1>
-              <p className="hide-mobile">Manage your {RESTAURANT.name} restaurant</p>
             </div>
           </div>
 
           <div className="admin-topbar-actions">
-            <button
-              type="button"
-              className="btn btn-primary btn-sm hide-mobile"
-              onClick={handleLogout}
-            >
-              Logout
-            </button>
+            {rightAction ??
+              (onRefresh && (
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-icon btn-sm"
+                  onClick={onRefresh}
+                  aria-label="Refresh dashboard data"
+                >
+                  ↻
+                </button>
+              ))}
           </div>
         </header>
 
@@ -142,6 +150,40 @@ export default function AdminShell({
           {children}
         </main>
       </div>
+
+      {/* Persistent 5-tab mobile bottom navigation bar */}
+      <nav className="admin-bottom-nav" aria-label="Mobile admin navigation">
+        {NAV_ITEMS.map((item) => {
+          const active = pathname === item.href;
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              className={`bottom-nav-item${active ? " is-active" : ""}`}
+              aria-current={active ? "page" : undefined}
+            >
+              <span className="bottom-nav-icon-wrap" aria-hidden="true">
+                <span>{item.icon}</span>
+                {item.badge && newOrdersCount > 0 && (
+                  <b className="bottom-nav-badge tabular">{newOrdersCount}</b>
+                )}
+              </span>
+              <span className="bottom-nav-label">{item.shortLabel}</span>
+            </Link>
+          );
+        })}
+        <button
+          type="button"
+          className={`bottom-nav-item${sidebarOpen ? " is-active" : ""}`}
+          onClick={() => setSidebarOpen(true)}
+          aria-expanded={sidebarOpen}
+        >
+          <span className="bottom-nav-icon-wrap" aria-hidden="true">
+            <span>•••</span>
+          </span>
+          <span className="bottom-nav-label">More</span>
+        </button>
+      </nav>
     </div>
   );
 }

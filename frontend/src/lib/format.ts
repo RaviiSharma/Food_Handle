@@ -93,3 +93,17 @@ export function splitGstAmount(gstAmount: number): { cgst: number; sgst: number 
     sgst: (totalPaise - cgstPaise) / 100,
   };
 }
+
+export type DietaryType = "veg" | "nonveg" | "egg";
+
+export function getDietaryType(category?: string, name?: string): DietaryType {
+  const cat = (category ?? "").toLowerCase();
+  const title = (name ?? "").toLowerCase();
+  if (cat.includes("chicken") || title.includes("chicken") || title.includes("mutton") || title.includes("fish")) {
+    return "nonveg";
+  }
+  if (cat.includes("egg") || title.includes("egg")) {
+    return "egg";
+  }
+  return "veg";
+}

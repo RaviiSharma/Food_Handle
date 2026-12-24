@@ -14,15 +14,16 @@ test.describe("Admin Order History, Exports, and Table QR Downloads", () => {
     await expect(page.getByText("Pani Puri")).toBeVisible();
 
     // KPIs: 200 + 70 = 270 across 2 completed orders
-    await expect(page.locator(".kpi-card").first()).toContainText("270");
+    await expect(page.locator(".kpi-mini").first()).toContainText("270");
 
     // Search filter
     await page.getByLabel("Search item or order").fill("Pani");
     await expect(page.locator("table.data-table tbody tr")).toHaveCount(1);
     await expect(page.getByText("Pani Puri")).toBeVisible();
 
-    // Reset filter
-    await page.getByRole("button", { name: "Reset" }).click();
+    // Open advanced filters & reset
+    await page.getByRole("button", { name: /Toggle date and price filters/i }).click();
+    await page.getByRole("button", { name: "Reset Filters" }).click();
     await expect(page.locator("table.data-table tbody tr")).toHaveCount(2);
 
     // Sort by price desc
@@ -65,13 +66,13 @@ test.describe("Admin Order History, Exports, and Table QR Downloads", () => {
     await expect(page.locator(".qr-card")).toHaveCount(3);
     await expect(page.getByRole("button", { name: "Generate QR Codes" })).toHaveClass(/btn-sm/);
     await expect(page.getByRole("button", { name: "🖨️ Print All" })).toHaveClass(/btn-sm/);
-    await expect(page.locator(".qr-card").first().getByRole("button", { name: /Download QR/i })).toHaveClass(/btn-sm/);
+    await expect(page.locator(".qr-card").first().getByRole("button", { name: /Download/i })).toHaveClass(/btn-xs/);
     await expect(page.getByText("/menu?table=1")).toBeVisible();
     await expect(page.getByText("/menu?table=3")).toBeVisible();
 
     // Download QR PNG for Table 1
     const downloadPromise = page.waitForEvent("download");
-    await page.locator(".qr-card").first().getByRole("button", { name: /Download QR/i }).click();
+    await page.locator(".qr-card").first().getByRole("button", { name: /Download/i }).click();
     const qrDownload = await downloadPromise;
     expect(qrDownload.suggestedFilename()).toBe("g-veg-table-1.png");
     const qrPath = await qrDownload.path();

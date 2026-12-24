@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
+import { CATEGORIES } from "@/lib/constants";
+import { resolveCategoryDisplay } from "@/lib/category";
 import {
   capitalize,
   extractList,
@@ -74,6 +76,75 @@ describe("lib/format", () => {
   it("splits odd-paise GST amounts without losing a paisa", () => {
     expect(splitGstAmount(10.01)).toEqual({ cgst: 5, sgst: 5.01 });
     expect(splitGstAmount(12)).toEqual({ cgst: 6, sgst: 6 });
+  });
+});
+
+describe("lib/category", () => {
+  it("defines the exact 8 official categories", () => {
+    expect(CATEGORIES).toEqual([
+      "Starters",
+      "Main Course",
+      "Breads",
+      "Snacks & Fast Food",
+      "South Indian",
+      "Chinese",
+      "Drinks",
+      "Desserts",
+    ]);
+  });
+
+  it("maps legacy categories to valid categories and dietary/ingredient tags", () => {
+    expect(resolveCategoryDisplay("Egg", "Egg Kadhai")).toMatchObject({
+      category: "Main Course",
+      tag: "Egg",
+      dietaryType: "egg",
+      isLegacy: true,
+    });
+    expect(resolveCategoryDisplay("Egg", "Egg Roll")).toMatchObject({
+      category: "Snacks & Fast Food",
+      tag: "Egg",
+    });
+    expect(resolveCategoryDisplay("Egg", "Egg Bhujia")).toMatchObject({
+      category: "Starters",
+      tag: "Egg",
+    });
+    expect(resolveCategoryDisplay("Chicken", "Chicken Momos")).toMatchObject({
+      category: "Chinese",
+      tag: "Non-Veg",
+      dietaryType: "nonveg",
+    });
+    expect(resolveCategoryDisplay("Paneer", "Paneer Tikka")).toMatchObject({
+      category: "Starters",
+      tag: "Paneer",
+      dietaryType: "veg",
+    });
+    expect(resolveCategoryDisplay("Mushroom", "Mushroom Fry")).toMatchObject({
+      category: "Starters",
+      tag: "Mushroom",
+      dietaryType: "veg",
+    });
+    expect(resolveCategoryDisplay("Ice Cream", "Chocolate Ice Cream")).toMatchObject({
+      category: "Desserts",
+      tag: "Veg",
+    });
+    expect(resolveCategoryDisplay("Pizza & Burger", "Veg Pizza")).toMatchObject({
+      category: "Snacks & Fast Food",
+      tag: "Veg",
+    });
+    expect(resolveCategoryDisplay("Snacks", "Pani Puri")).toMatchObject({
+      category: "Snacks & Fast Food",
+      tag: "Veg",
+    });
+    expect(resolveCategoryDisplay("UnknownLegacy", "Mystery Dish")).toMatchObject({
+      category: "Main Course",
+      tag: "Veg",
+      isLegacy: true,
+    });
+    expect(resolveCategoryDisplay("", "Plain Dish")).toMatchObject({
+      category: "Main Course",
+      tag: "Veg",
+      isLegacy: false,
+    });
   });
 });
 

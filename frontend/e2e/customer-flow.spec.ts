@@ -14,8 +14,8 @@ test.describe("Customer ordering flow", () => {
     // Hidden menu item must not appear on customer menu
     await expect(page.getByText("Hidden Special")).toHaveCount(0);
 
-    // Category filter
-    await page.getByRole("button", { name: "Paneer" }).click();
+    // Category filter (legacy "Paneer" item maps under "Starters" with Paneer tag)
+    await page.getByRole("button", { name: "Starters" }).click();
     await expect(page.getByText("Paneer Tikka")).toBeVisible();
     await expect(page.getByText("Masala Dosa")).toHaveCount(0);
 
@@ -61,7 +61,7 @@ test.describe("Customer ordering flow", () => {
     // Tracking page
     await expect(page).toHaveURL(/\/order-status$/);
     await expect(page.locator(".status-card-title")).toContainText("New");
-    await expect(page.getByText("Table 4")).toBeVisible();
+    await expect(page.locator(".status-table-pill")).toHaveText("Table 4");
     await expect(page.getByRole("list", { name: "Order progress" })).toBeVisible();
 
     // Simulate kitchen marking order completed and reload

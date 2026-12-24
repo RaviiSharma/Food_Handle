@@ -63,11 +63,13 @@ describe("MenuView", () => {
     expect(screen.getByText(/Table 4/)).toBeInTheDocument();
     // Unsafe image URL should be dropped rather than rendered as <img src="javascript:...">
     expect(screen.queryByAltText("Paneer Tikka")).not.toBeInTheDocument();
+    // Legacy "Paneer" item shows Paneer tag and maps under Starters
+    expect(screen.getByText("Paneer")).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Paneer" }));
+    await user.click(screen.getByRole("button", { name: "Starters" }));
     expect(screen.queryByText("Masala Dosa")).not.toBeInTheDocument();
     expect(screen.getByText("Paneer Tikka")).toBeInTheDocument();
-    expect(replaceMock).toHaveBeenCalledWith("/menu?table=4&category=Paneer", { scroll: false });
+    expect(replaceMock).toHaveBeenCalledWith("/menu?table=4&category=Starters", { scroll: false });
 
     await user.type(screen.getByLabelText("Search menu"), "xyz-missing");
     expect(screen.getByText("No food found")).toBeInTheDocument();
@@ -149,7 +151,7 @@ describe("OrderStatusView", () => {
     });
     const { unmount } = render(<OrderStatusView />);
     expect(await screen.findByRole("heading", { name: /Preparing/i })).toBeInTheDocument();
-    expect(screen.getByText("Table 3")).toBeInTheDocument();
+    expect(screen.getAllByText("Table 3").length).toBeGreaterThan(0);
     expect(screen.getByRole("list", { name: "Order progress" })).toBeInTheDocument();
     unmount();
 
