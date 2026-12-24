@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { RESTAURANT, STORAGE_KEYS } from "@/lib/constants";
 import { removeStorage } from "@/lib/storage";
+import Icon from "./Icon";
 
 interface AdminShellProps {
   newOrdersCount?: number;
@@ -14,10 +15,10 @@ interface AdminShellProps {
 }
 
 const NAV_ITEMS = [
-  { href: "/admin/orders", label: "Orders", shortLabel: "Orders", icon: "📋", badge: true },
-  { href: "/admin/history", label: "Order History", shortLabel: "History", icon: "🕘", badge: false },
-  { href: "/admin/menu", label: "Menu Management", shortLabel: "Menu", icon: "📖", badge: false },
-  { href: "/admin/qr", label: "Table QR Codes", shortLabel: "QR Codes", icon: "▦", badge: false },
+  { href: "/admin/orders", label: "Orders", shortLabel: "Orders", icon: "clipboardList", badge: true },
+  { href: "/admin/history", label: "Order History", shortLabel: "History", icon: "clock", badge: false },
+  { href: "/admin/menu", label: "Menu Management", shortLabel: "Menu", icon: "bookOpen", badge: false },
+  { href: "/admin/qr", label: "Table QR Codes", shortLabel: "QR Codes", icon: "qrCode", badge: false },
 ] as const;
 
 const TITLES: Record<string, string> = {
@@ -29,7 +30,6 @@ const TITLES: Record<string, string> = {
 
 export default function AdminShell({
   newOrdersCount = 0,
-  onRefresh,
   rightAction,
   children,
 }: AdminShellProps) {
@@ -63,7 +63,7 @@ export default function AdminShell({
       >
         <div className="admin-brand">
           <span className="brand-mark" aria-hidden="true">
-            🍽️
+            <Icon name="utensils" size={18} />
           </span>
           <div className="admin-brand-text">
             <strong>{RESTAURANT.name}</strong>
@@ -75,7 +75,7 @@ export default function AdminShell({
             aria-label="Close navigation menu"
             onClick={() => setSidebarOpen(false)}
           >
-            ×
+            <Icon name="x" size={18} />
           </button>
         </div>
 
@@ -89,7 +89,9 @@ export default function AdminShell({
                 className={`admin-nav-item${active ? " is-active" : ""}`}
                 aria-current={active ? "page" : undefined}
               >
-                <span className="nav-glyph" aria-hidden="true">{item.icon}</span>
+                <span className="nav-glyph" aria-hidden="true">
+                  <Icon name={item.icon} size={18} />
+                </span>
                 <span>{item.label}</span>
                 {item.badge && newOrdersCount > 0 && (
                   <b className="order-badge tabular" aria-label={`${newOrdersCount} new orders`}>
@@ -103,11 +105,11 @@ export default function AdminShell({
 
         <div className="admin-sidebar-footer">
           <Link href="/menu" className="admin-nav-item">
-            <span className="nav-glyph" aria-hidden="true">🏠</span>
+            <span className="nav-glyph" aria-hidden="true"><Icon name="home" size={18} /></span>
             <span>View Menu</span>
           </Link>
           <button type="button" className="admin-nav-item" onClick={handleLogout}>
-            <span className="nav-glyph" aria-hidden="true">🚪</span>
+            <span className="nav-glyph" aria-hidden="true"><Icon name="logOut" size={18} /></span>
             <span>Logout</span>
           </button>
         </div>
@@ -123,7 +125,7 @@ export default function AdminShell({
               aria-expanded={sidebarOpen}
               onClick={() => setSidebarOpen(true)}
             >
-              ☰
+              <Icon name="menu" size={18} />
             </button>
             <div className="topbar-title-stack">
               <span className="topbar-kicker">{RESTAURANT.name}</span>
@@ -131,19 +133,9 @@ export default function AdminShell({
             </div>
           </div>
 
-          <div className="admin-topbar-actions">
-            {rightAction ??
-              (onRefresh && (
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-icon btn-sm"
-                  onClick={onRefresh}
-                  aria-label="Refresh dashboard data"
-                >
-                  ↻
-                </button>
-              ))}
-          </div>
+          {rightAction && (
+            <div className="admin-topbar-actions">{rightAction}</div>
+          )}
         </header>
 
         <main id="main-content" className="admin-content">
@@ -163,7 +155,7 @@ export default function AdminShell({
               aria-current={active ? "page" : undefined}
             >
               <span className="bottom-nav-icon-wrap" aria-hidden="true">
-                <span>{item.icon}</span>
+                <Icon name={item.icon} size={16} />
                 {item.badge && newOrdersCount > 0 && (
                   <b className="bottom-nav-badge tabular">{newOrdersCount}</b>
                 )}
@@ -179,7 +171,7 @@ export default function AdminShell({
           aria-expanded={sidebarOpen}
         >
           <span className="bottom-nav-icon-wrap" aria-hidden="true">
-            <span>•••</span>
+            <Icon name="moreHorizontal" size={18} />
           </span>
           <span className="bottom-nav-label">More</span>
         </button>

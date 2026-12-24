@@ -13,6 +13,7 @@ import {
 import { formatCurrency, formatDateTimeIST } from "@/lib/format";
 import { useAdminDashboard } from "./AdminDashboardContext";
 import AlertBanner from "./AlertBanner";
+import Icon from "./Icon";
 import Pagination from "./Pagination";
 
 const PAGE_SIZE = LIMITS.HISTORY_PAGE_SIZE;
@@ -193,7 +194,7 @@ export default function OrderHistoryView() {
         </article>
         <article className="kpi-mini">
           <span className="kpi-mini-label">
-            <span className="kpi-mini-icon" aria-hidden="true">📋</span> Total Orders
+            <span className="kpi-mini-icon" aria-hidden="true"><Icon name="clipboardList" size={15} /></span> Total Orders
           </span>
           <strong className="kpi-mini-val tabular">{result.kpis.totalOrders}</strong>
           <small className="kpi-mini-sub">Completed</small>
@@ -207,7 +208,7 @@ export default function OrderHistoryView() {
           disabled={Boolean(exporting)}
           onClick={() => void exportHistory("excel")}
         >
-          <span aria-hidden="true">📄</span>{" "}
+          <Icon name="fileSpreadsheet" size={16} />
           {exporting === "excel" ? "Preparing Excel..." : "Export Excel"}
         </button>
         <button
@@ -216,13 +217,13 @@ export default function OrderHistoryView() {
           disabled={Boolean(exporting)}
           onClick={() => void exportHistory("pdf")}
         >
-          <span aria-hidden="true">📕</span>{" "}
+          <Icon name="fileText" size={16} />
           {exporting === "pdf" ? "Preparing PDF..." : "Export PDF"}
         </button>
       </div>
 
       <div className="search-wrap">
-        <span className="search-glyph" aria-hidden="true">⌕</span>
+        <Icon className="search-glyph" name="search" size={17} />
         <input
           id="history-search"
           className="search-input search-input-sm"
@@ -265,7 +266,7 @@ export default function OrderHistoryView() {
           className={`chip-select-btn${showAdvanced ? " is-active" : ""}`}
           onClick={() => setShowAdvanced((current) => !current)}
         >
-          Min–Max ₹ ▾
+          Min–Max ₹ <Icon name="chevronDown" size={14} />
         </button>
 
         <select

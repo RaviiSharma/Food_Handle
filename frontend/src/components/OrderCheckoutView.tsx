@@ -14,6 +14,7 @@ import AlertBanner from "./AlertBanner";
 import CustomerHeader from "./CustomerHeader";
 import DietaryDot from "./DietaryDot";
 import EmptyState from "./EmptyState";
+import Icon from "./Icon";
 import QuantityStepper from "./QuantityStepper";
 
 export default function OrderCheckoutView() {
@@ -100,13 +101,13 @@ export default function OrderCheckoutView() {
 
         <section className="card">
           <div className="card-head-inline">
-            <span aria-hidden="true">🪑</span>
+            <Icon name="table" size={17} />
             <h2>Table Information</h2>
           </div>
 
           {tableNumber.trim() !== "" && (
             <div className="qr-selected-pill">
-              <span aria-hidden="true">✓</span> Table {tableNumber.trim()} Selected (QR Scanned)
+              <Icon name="checkCircle" size={15} /> Table {tableNumber.trim()} Selected (QR Scanned)
             </div>
           )}
 
@@ -156,7 +157,7 @@ export default function OrderCheckoutView() {
 
           {cartItems.length === 0 ? (
             <EmptyState
-              icon="🛒"
+              icon="shoppingCart"
               title="Your cart is empty"
               description="Add something tasty from the menu to place your order."
               action={
@@ -189,7 +190,7 @@ export default function OrderCheckoutView() {
                             }
                           />
                         ) : (
-                          <span aria-hidden="true">🍽️</span>
+                          <Icon name="utensils" size={20} />
                         )}
                         <DietaryDot type={diet} className="thumb-diet-dot" />
                       </div>
@@ -218,7 +219,7 @@ export default function OrderCheckoutView() {
                         aria-label={`Remove ${item.name}`}
                         onClick={() => removeItem(item._id)}
                       >
-                        ×
+                        <Icon name="x" size={15} />
                       </button>
                     </div>
                   </div>
@@ -249,7 +250,7 @@ export default function OrderCheckoutView() {
             </section>
 
             <section className="card cooking-note-card">
-              <span aria-hidden="true">📝</span>
+              <Icon name="fileText" size={17} />
               <input
                 type="text"
                 className="cooking-note-input"
@@ -280,7 +281,11 @@ export default function OrderCheckoutView() {
             <span className="sticky-place-main">
               {placing
                 ? "Placing Order..."
-                : `Place Order • ${formatCurrency(totalAmount)} →`}
+                : (
+                  <>
+                    Place Order • {formatCurrency(totalAmount)} <Icon name="arrowRight" size={16} />
+                  </>
+                )}
             </span>
             <small>Order directly sent to kitchen</small>
           </button>

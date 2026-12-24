@@ -179,6 +179,7 @@ describe("Admin dashboard views", () => {
     );
 
     await screen.findByText("Veg Pizza");
+    expect(screen.queryByRole("button", { name: "Refresh dashboard data" })).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "+ Add New Item" }));
     const select = screen.getByLabelText("Category *");
     const optionNames = within(select)

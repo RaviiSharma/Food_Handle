@@ -5,10 +5,12 @@ import { useEffect, useMemo, useState } from "react";
 import type { ApiEnvelope, Order, OrderStatus } from "@/types";
 import api, { getApiErrorMessage } from "@/lib/api";
 import { ORDER_STATUSES } from "@/lib/constants";
+import type { IconName } from "@/lib/iconNames";
 import { capitalize, formatCurrency, formatDateTimeIST, tableLabel } from "@/lib/format";
 import { useAdminDashboard } from "./AdminDashboardContext";
 import ConfirmDialog from "./ConfirmDialog";
 import EmptyState from "./EmptyState";
+import Icon from "./Icon";
 import StatusPicker from "./StatusPicker";
 
 export default function AdminOrdersView() {
@@ -36,11 +38,11 @@ export default function AdminOrdersView() {
     return map;
   }, [orders]);
 
-  const kpiCards = [
-    { key: "total", label: "Total Orders", icon: "📦", value: orders.length },
-    { key: "new", label: "New Orders", icon: "🔔", value: statusCounts.get("new") ?? 0, dot: true },
-    { key: "preparing", label: "Preparing", icon: "⏱", value: statusCounts.get("preparing") ?? 0 },
-    { key: "completed", label: "Completed", icon: "✓", value: statusCounts.get("completed") ?? 0 },
+  const kpiCards: { key: string; label: string; icon: IconName; value: number; dot?: boolean }[] = [
+    { key: "total", label: "Total Orders", icon: "package", value: orders.length },
+    { key: "new", label: "New Orders", icon: "bell", value: statusCounts.get("new") ?? 0, dot: true },
+    { key: "preparing", label: "Preparing", icon: "timer", value: statusCounts.get("preparing") ?? 0 },
+    { key: "completed", label: "Completed", icon: "checkCircle", value: statusCounts.get("completed") ?? 0 },
   ];
 
   async function updateStatus(orderId: string, status: OrderStatus) {
@@ -98,7 +100,7 @@ export default function AdminOrdersView() {
           <article key={stat.key} className="kpi-mini" data-status={stat.key}>
             <span className="kpi-mini-label">
               <span className="kpi-mini-icon" aria-hidden="true">
-                {stat.icon}
+                <Icon name={stat.icon} size={15} />
               </span>
               {stat.label}
             </span>
@@ -153,7 +155,7 @@ export default function AdminOrdersView() {
 
       {filteredOrders.length === 0 ? (
         <EmptyState
-          icon="📦"
+          icon="package"
           title="No orders found"
           description="Customer orders will appear here automatically."
         />

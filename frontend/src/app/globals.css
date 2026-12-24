@@ -184,6 +184,12 @@
   /* =========================================================
      BRAND, BUTTONS, INPUTS & SHARED PRIMITIVES
      ========================================================= */
+  .ui-icon {
+    display: inline-block;
+    flex: 0 0 auto;
+    vertical-align: middle;
+  }
+
   .site-shell {
     min-block-size: 100dvh;
     display: flex;
@@ -219,7 +225,6 @@
     place-items: center;
     background: var(--color-primary);
     color: #fff;
-    font-size: 15px;
     flex-shrink: 0;
   }
 
@@ -366,7 +371,7 @@
   /* Alerts, Spinner, Empty, Loading */
   .alert {
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     gap: 8px;
     padding: 9px 12px;
     border-radius: var(--radius-sm);
@@ -389,12 +394,15 @@
   }
 
   .alert-close {
+    inline-size: 30px;
+    block-size: 30px;
+    display: grid;
+    place-items: center;
     border: 0;
     background: transparent;
     color: currentColor;
-    font-size: 16px;
-    line-height: 1;
-    padding: 0 3px;
+    padding: 0;
+    flex: 0 0 auto;
   }
 
   .spinner {
@@ -462,7 +470,8 @@
     display: grid;
     place-items: center;
     background: var(--color-primary-soft);
-    font-size: 20px;
+    border: 1px solid var(--color-primary-border);
+    color: var(--color-primary-deep);
   }
 
   .empty-state h3 {
@@ -630,7 +639,6 @@
     inset-block-start: 50%;
     transform: translateY(-50%);
     color: var(--color-text-soft);
-    font-size: 15px;
     pointer-events: none;
   }
 
@@ -686,11 +694,13 @@
   .filter-chips {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 5px;
+    min-inline-size: 0;
     overflow-x: auto;
     padding-block: 2px;
     scrollbar-width: none;
     -webkit-overflow-scrolling: touch;
+    overscroll-behavior-inline: contain;
   }
 
   .category-bar::-webkit-scrollbar,
@@ -788,6 +798,13 @@
     gap: 10px;
   }
 
+  .admin-topbar-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 0 0 auto;
+  }
+
   .topbar-nav {
     display: flex;
     align-items: center;
@@ -808,6 +825,9 @@
   }
 
   .nav-back-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
     font-size: 12px;
     font-weight: 600;
     color: var(--color-text-secondary);
@@ -915,6 +935,7 @@
   .food-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: 1fr;
     gap: 10px;
     align-items: stretch;
   }
@@ -1479,8 +1500,6 @@
     color: transparent;
     display: grid;
     place-items: center;
-    font-size: 10px;
-    font-weight: 800;
   }
 
   .status-steps li.is-complete .status-dot {
@@ -1490,6 +1509,9 @@
   }
 
   .status-refresh-note {
+    display: flex;
+    align-items: center;
+    gap: 5px;
     font-size: 11px;
     color: var(--color-text-muted);
     padding-block-start: 8px;
@@ -1644,6 +1666,10 @@
   }
 
   .auth-back {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
     text-align: center;
     font-size: 12px;
     color: var(--color-text-muted);
@@ -1703,7 +1729,7 @@
     inline-size: 28px;
     block-size: 28px;
     border-radius: 7px;
-    font-size: 16px;
+    place-items: center;
   }
 
   .admin-nav {
@@ -1711,6 +1737,14 @@
     display: flex;
     flex-direction: column;
     gap: 3px;
+  }
+
+  .nav-glyph {
+    inline-size: 20px;
+    block-size: 20px;
+    display: grid;
+    place-items: center;
+    flex: 0 0 auto;
   }
 
   .admin-nav-item {
@@ -1879,7 +1913,9 @@
   }
 
   .kpi-mini-icon {
-    font-size: 12px;
+    display: inline-flex;
+    align-items: center;
+    color: var(--color-text-muted);
   }
 
   .kpi-mini-val {
@@ -2195,15 +2231,14 @@
   }
 
   .icon-btn-subtle {
-    inline-size: 28px;
-    block-size: 28px;
+    inline-size: 36px;
+    block-size: 36px;
     border: 0;
     border-radius: 7px;
     background: transparent;
     color: var(--color-text-muted);
     display: grid;
     place-items: center;
-    font-size: 14px;
   }
 
   .icon-btn-subtle:hover {
@@ -2219,7 +2254,7 @@
   .menu-footer-action {
     display: flex;
     justify-content: flex-end;
-    padding-block: 2px 6px;
+    padding-block: 4px 2px;
   }
 
   .menu-add-btn {
@@ -2553,6 +2588,9 @@
   }
 
   .qr-preview-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
     font-size: 11px;
     font-weight: 700;
     color: var(--color-emerald-text);
@@ -2725,6 +2763,7 @@
     display: grid;
     place-items: center;
     flex-shrink: 0;
+    color: var(--color-text-secondary);
   }
 
   .dialog-option-text {
@@ -3087,6 +3126,9 @@
   }
 
   .bill-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
     font-size: 12px;
     font-weight: 700;
     color: var(--color-primary);
@@ -3166,7 +3208,10 @@
 
     .bottom-nav-icon-wrap {
       position: relative;
-      font-size: 15px;
+      inline-size: 20px;
+      block-size: 20px;
+      display: grid;
+      place-items: center;
       line-height: 1;
     }
 
@@ -3215,6 +3260,18 @@
 
     .hide-mobile {
       display: none !important;
+    }
+  }
+
+  @media (pointer: coarse) {
+    .icon-btn-subtle {
+      inline-size: 44px;
+      block-size: 44px;
+    }
+
+    .alert-close {
+      inline-size: 44px;
+      block-size: 44px;
     }
   }
 

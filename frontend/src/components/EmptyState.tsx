@@ -1,5 +1,8 @@
+import type { IconName } from "@/lib/iconNames";
+import Icon from "./Icon";
+
 interface EmptyStateProps {
-  icon: string;
+  icon: IconName;
   title: string;
   description?: string;
   action?: React.ReactNode;
@@ -14,7 +17,7 @@ export default function EmptyState({
   return (
     <div className="empty-state">
       <div className="empty-icon" aria-hidden="true">
-        {icon}
+        <Icon name={icon} size={22} />
       </div>
       <h3>{title}</h3>
       {description && <p>{description}</p>}

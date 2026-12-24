@@ -7,6 +7,7 @@ import api, { getApiErrorMessage } from "@/lib/api";
 import { LIMITS, RESTAURANT } from "@/lib/constants";
 import { extractList } from "@/lib/format";
 import { useAdminDashboard } from "./AdminDashboardContext";
+import Icon from "./Icon";
 
 export default function AdminQrView() {
   const { setError, setRightAction, handleAuthFailure } = useAdminDashboard();
@@ -181,7 +182,7 @@ export default function AdminQrView() {
           disabled={!qrCodes.length || exportingPdf}
           onClick={() => void exportQrPdf()}
         >
-          📕 {exportingPdf ? "Exporting..." : "Bulk Export PDF"}
+          <Icon name="fileText" size={16} /> {exportingPdf ? "Exporting..." : "Bulk Export PDF"}
         </button>
 
         <button
@@ -190,7 +191,7 @@ export default function AdminQrView() {
           disabled={!qrCodes.length}
           onClick={printQR}
         >
-          🖨️ Print All
+          <Icon name="printer" size={16} /> Print All
         </button>
       </div>
 
@@ -217,7 +218,7 @@ export default function AdminQrView() {
                 href={`/menu?table=${previewQr.tableNumber}`}
                 className="qr-preview-link"
               >
-                ✓ Scan-to-Table-{previewQr.tableNumber} verified • Test Scan Preview →
+                <Icon name="checkCircle" size={15} /> Scan-to-Table-{previewQr.tableNumber} verified • Test Scan Preview <Icon name="arrowRight" size={15} />
               </Link>
             </div>
           </div>
@@ -250,14 +251,14 @@ export default function AdminQrView() {
                     className="btn btn-secondary btn-xs"
                     onClick={() => downloadQR(qr.dataUrl, qr.tableNumber)}
                   >
-                    ↓ Download
+                    <Icon name="download" size={15} /> Download
                   </button>
                   <button
                     type="button"
                     className="btn btn-secondary btn-xs"
                     onClick={printQR}
                   >
-                    🖨️ Print
+                    <Icon name="printer" size={15} /> Print
                   </button>
                 </div>
               </article>

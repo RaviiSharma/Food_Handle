@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef } from "react";
 import type { OrderStatus } from "@/types";
 import { STATUS_META } from "@/lib/constants";
+import Icon from "./Icon";
 
 interface StatusPickerProps {
   value: OrderStatus;
@@ -72,9 +73,9 @@ export default function StatusPicker({
         onClick={openDialog}
       >
         <span>
-          <span aria-hidden="true">{current.icon}</span> {current.label}
+          <Icon name={current.icon} size={15} /> {current.label}
         </span>
-        {!disabled && <span aria-hidden="true">▾</span>}
+        {!disabled && <Icon name="chevronDown" size={14} />}
       </button>
 
       <dialog
@@ -117,7 +118,7 @@ export default function StatusPicker({
               aria-label="Close status picker"
               onClick={closeDialog}
             >
-              ×
+              <Icon name="x" size={17} />
             </button>
           </div>
 
@@ -129,14 +130,14 @@ export default function StatusPicker({
               className={`dialog-option${status.value === value ? " is-current" : ""}`}
               onClick={() => handleSelect(status.value)}
             >
-              <span className="dialog-option-icon" aria-hidden="true">
-                {status.icon}
+              <span className="dialog-option-icon">
+                <Icon name={status.icon} size={18} />
               </span>
               <span className="dialog-option-text">
                 <strong>{status.label}</strong>
                 <small>{status.hint}</small>
               </span>
-              {status.value === value && <span aria-hidden="true">✓</span>}
+              {status.value === value && <Icon name="check" size={16} />}
             </button>
           ))}
         </div>

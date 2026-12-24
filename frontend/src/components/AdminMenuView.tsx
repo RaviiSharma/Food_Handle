@@ -18,6 +18,7 @@ import { useAdminDashboard } from "./AdminDashboardContext";
 import ConfirmDialog from "./ConfirmDialog";
 import DietaryDot from "./DietaryDot";
 import EmptyState from "./EmptyState";
+import Icon from "./Icon";
 import Pagination from "./Pagination";
 
 interface MenuFormState {
@@ -142,7 +143,7 @@ export default function AdminMenuView() {
         className="btn btn-secondary btn-xs topbar-pill-btn"
         onClick={openCreateModal}
       >
-        <span aria-hidden="true">⊕</span> Item
+        <Icon name="plus" size={15} /> Item
       </button>,
     );
     return () => setRightAction(null);
@@ -441,7 +442,7 @@ export default function AdminMenuView() {
   return (
     <>
       <div className="search-wrap">
-        <span className="search-glyph" aria-hidden="true">⌕</span>
+        <Icon className="search-glyph" name="search" size={17} />
         <input
           ref={searchInputRef}
           type="search"
@@ -464,7 +465,7 @@ export default function AdminMenuView() {
               setPage(1);
             }}
           >
-            ×
+            <Icon name="x" size={15} />
           </button>
         ) : (
           <button
@@ -511,7 +512,7 @@ export default function AdminMenuView() {
 
       {filteredItems.length === 0 ? (
         <EmptyState
-          icon="🍔"
+          icon="utensils"
           title="No food items found"
           description="Add your first food item or adjust your search."
           action={
@@ -546,7 +547,7 @@ export default function AdminMenuView() {
                         }
                       />
                     ) : (
-                      <span aria-hidden="true">🍽️</span>
+                      <Icon name="utensils" size={20} />
                     )}
                     <DietaryDot type={meta.dietaryType} className="thumb-diet-dot" />
                   </div>
@@ -584,7 +585,7 @@ export default function AdminMenuView() {
                       aria-label={`Edit ${item.name}`}
                       onClick={() => startEdit(item)}
                     >
-                      ✎
+                      <Icon name="pencil" size={15} />
                     </button>
 
                     <button
@@ -593,21 +594,13 @@ export default function AdminMenuView() {
                       aria-label={`Delete ${item.name}`}
                       onClick={() => setPendingDelete(item)}
                     >
-                      ×
+                      <Icon name="x" size={15} />
                     </button>
                   </div>
                 </article>
               );
             })}
           </div>
-
-          <section className="table-card pagination-only-card">
-            <Pagination
-              page={page}
-              totalPages={totalPages}
-              onPageChange={setPage}
-            />
-          </section>
 
           <div className="menu-footer-action">
             <button
@@ -618,6 +611,14 @@ export default function AdminMenuView() {
               + Add New Item
             </button>
           </div>
+
+          <section className="table-card pagination-only-card">
+            <Pagination
+              page={page}
+              totalPages={totalPages}
+              onPageChange={setPage}
+            />
+          </section>
         </>
       )}
 
@@ -644,13 +645,13 @@ export default function AdminMenuView() {
               disabled={saving}
               onClick={closeModal}
             >
-              ×
+              <Icon name="x" size={17} />
             </button>
           </div>
 
           {formError && (
             <div className="alert" role="alert">
-              <span aria-hidden="true">⚠️</span>
+              <Icon name="alertTriangle" size={16} />
               <p className="alert-body">{formError}</p>
             </div>
           )}
@@ -733,7 +734,7 @@ export default function AdminMenuView() {
                         onError={() => setPreviewBroken(true)}
                       />
                     ) : (
-                      <span aria-hidden="true">🍽️</span>
+                      <Icon name="utensils" size={20} />
                     )}
                   </div>
                   <div className="upload-preview-meta">

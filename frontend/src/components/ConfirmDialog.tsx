@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef } from "react";
+import Icon from "./Icon";
 
 interface ConfirmDialogProps {
   open: boolean;
@@ -57,7 +58,7 @@ export default function ConfirmDialog({
             disabled={busy}
             onClick={onCancel}
           >
-            ×
+            <Icon name="x" size={17} />
           </button>
         </div>
         <p className="card-sub">{message}</p>

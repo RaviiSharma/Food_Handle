@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { RESTAURANT } from "@/lib/constants";
 import BrandMark from "./BrandMark";
+import Icon from "./Icon";
 
 interface AuthShellProps {
   eyebrow: string;
@@ -36,13 +37,13 @@ export default function AuthShell({
           </div>
           <ul className="auth-features">
             <li>
-              <span aria-hidden="true">✓</span> Live order queue & status updates
+              <Icon name="check" size={15} /> Live order queue & status updates
             </li>
             <li>
-              <span aria-hidden="true">✓</span> Menu & category management
+              <Icon name="check" size={15} /> Menu & category management
             </li>
             <li>
-              <span aria-hidden="true">✓</span> GST billing & table QR codes
+              <Icon name="check" size={15} /> GST billing & table QR codes
             </li>
           </ul>
         </section>
@@ -58,6 +59,7 @@ export default function AuthShell({
           {children}
 
           <Link href={backHref} className="auth-back">
+            <Icon name="arrowLeft" size={15} />
             {backLabel}
           </Link>
         </section>

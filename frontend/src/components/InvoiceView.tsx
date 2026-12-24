@@ -15,6 +15,7 @@ import {
 } from "@/lib/format";
 import { readStorage, removeStorage, writeStorage } from "@/lib/storage";
 import AlertBanner from "./AlertBanner";
+import Icon from "./Icon";
 import LoadingState from "./LoadingState";
 
 interface InvoiceViewProps {
@@ -215,7 +216,7 @@ export default function InvoiceView({ orderId, invoiceId }: InvoiceViewProps) {
         <div className="invoice-sheet-top no-print">
           {invoice ? (
             <span className="badge badge-available">
-              ✓ Bill Generated
+              <Icon name="checkCircle" size={16} /> Bill Generated
             </span>
           ) : (
             <span className="badge badge-neutral">Draft GST Bill</span>
@@ -226,7 +227,7 @@ export default function InvoiceView({ orderId, invoiceId }: InvoiceViewProps) {
             className="dialog-close invoice-close-link"
             aria-label="Back to orders"
           >
-            ×
+            <Icon name="x" size={17} />
           </Link>
         </div>
 
@@ -395,7 +396,12 @@ export default function InvoiceView({ orderId, invoiceId }: InvoiceViewProps) {
                   }`}
                 >
                   {invoice.paymentStatus === "paid"
-                    ? `✓ Paid (${invoice.paymentMethod === "upi" ? "UPI" : "Cash"})`
+                    ? (
+                      <>
+                        <Icon name="checkCircle" size={14} /> Paid (
+                        {invoice.paymentMethod === "upi" ? "UPI" : "Cash"})
+                      </>
+                    )
                     : "Unpaid"}
                 </span>
               </p>
@@ -408,14 +414,14 @@ export default function InvoiceView({ orderId, invoiceId }: InvoiceViewProps) {
                 disabled={unsaved}
                 onClick={() => window.print()}
               >
-                🖨️ Print Bill
+                <Icon name="printer" size={16} /> Print Bill
               </button>
               <button
                 type="button"
                 className="btn btn-secondary btn-sm btn-block"
                 onClick={() => void handleShareInvoice()}
               >
-                ↗ Share Invoice
+                <Icon name="share" size={16} /> Share Invoice
               </button>
             </div>
 
@@ -497,8 +503,8 @@ export default function InvoiceView({ orderId, invoiceId }: InvoiceViewProps) {
               <div className="bill-choices">
                 {(
                   [
-                    ["unpaid", "⏳", "Unpaid"],
-                    ["paid", "✅", "Paid"],
+                    ["unpaid", "clock", "Unpaid"],
+                    ["paid", "checkCircle", "Paid"],
                   ] as const
                 ).map(([value, icon, label]) => (
                   <label key={value} className="bill-choice-card">
@@ -515,9 +521,7 @@ export default function InvoiceView({ orderId, invoiceId }: InvoiceViewProps) {
                         }))
                       }
                     />
-                    <span>
-                      <span aria-hidden="true">{icon}</span> {label}
-                    </span>
+                    <span><Icon name={icon} size={16} /> {label}</span>
                   </label>
                 ))}
               </div>
@@ -529,8 +533,8 @@ export default function InvoiceView({ orderId, invoiceId }: InvoiceViewProps) {
                 <div className="bill-choices">
                   {(
                     [
-                      ["cash", "💵", "Cash"],
-                      ["upi", "📱", "UPI"],
+                      ["cash", "banknote", "Cash"],
+                      ["upi", "smartphone", "UPI"],
                     ] as const
                   ).map(([value, icon, label]) => (
                     <label key={value} className="bill-choice-card">
@@ -547,9 +551,7 @@ export default function InvoiceView({ orderId, invoiceId }: InvoiceViewProps) {
                           }))
                         }
                       />
-                      <span>
-                        <span aria-hidden="true">{icon}</span> {label}
-                      </span>
+                      <span><Icon name={icon} size={16} /> {label}</span>
                     </label>
                   ))}
                 </div>
@@ -593,7 +595,7 @@ export default function InvoiceView({ orderId, invoiceId }: InvoiceViewProps) {
 
         <div className="invoice-back-footer no-print">
           <Link href="/admin/orders" className="bill-back">
-            ← Back to Orders
+            <Icon name="arrowLeft" size={15} /> Back to Orders
           </Link>
         </div>
       </main>

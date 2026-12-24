@@ -100,7 +100,7 @@ export default function AdminLoginView() {
       asideHeading="Serve faster with calm control."
       asideText="Track live table orders, keep your menu fresh, generate GST bills, and print table QR codes from one clean workspace."
       backHref="/menu"
-      backLabel="← Back to G.VEG Menu"
+      backLabel="Back to G.VEG Menu"
     >
       <AlertBanner message={error} onDismiss={() => setError("")} />
 

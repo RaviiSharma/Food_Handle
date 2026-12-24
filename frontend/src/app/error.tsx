@@ -14,7 +14,7 @@ export default function GlobalError({
       <CustomerHeader backToMenu />
       <main id="main-content" className="narrow-page">
         <EmptyState
-          icon="⚠️"
+          icon="alertTriangle"
           title="Something went wrong"
           description="An unexpected error occurred. Please try again."
           action={

@@ -99,7 +99,7 @@ describe("Shared UI components", () => {
   it("EmptyState renders icon, title, description, and action", () => {
     render(
       <EmptyState
-        icon="📦"
+        icon="package"
         title="Nothing here"
         description="Check back later"
         action={<button type="button">Reload</button>}

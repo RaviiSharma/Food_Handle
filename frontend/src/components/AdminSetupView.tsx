@@ -7,6 +7,7 @@ import api, { getApiErrorMessage } from "@/lib/api";
 import { LIMITS, STORAGE_KEYS, USERNAME_PATTERN } from "@/lib/constants";
 import { writeStorage } from "@/lib/storage";
 import AlertBanner from "./AlertBanner";
+import Icon from "./Icon";
 import AuthShell from "./AuthShell";
 import LoadingState from "./LoadingState";
 
@@ -145,7 +146,7 @@ export default function AdminSetupView() {
       backLabel="Already have an admin account? Login"
       notice={
         <div className="auth-notice">
-          <span aria-hidden="true">🔐</span>
+          <Icon name="shieldLock" size={17} />
           <div>
             <strong>One-time setup:</strong> After this account is created,
             public admin signup will be disabled.

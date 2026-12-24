@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { STORAGE_KEYS } from "@/lib/constants";
 import { readStorage } from "@/lib/storage";
 import BrandMark from "./BrandMark";
+import Icon from "./Icon";
 
 interface CustomerHeaderProps {
   active?: "menu" | "order" | "status";
@@ -34,7 +35,7 @@ export default function CustomerHeader({
         <nav className="topbar-nav" aria-label="Primary">
           {backToMenu ? (
             <Link href="/menu" className="nav-back-link">
-              ← Back to Menu
+              <Icon name="arrowLeft" size={16} /> Back to Menu
             </Link>
           ) : (
             <>
@@ -61,7 +62,7 @@ export default function CustomerHeader({
                 className={`btn btn-secondary btn-sm nav-order-btn${active === "order" ? " is-active" : ""}`}
                 aria-current={active === "order" ? "page" : undefined}
               >
-                <span aria-hidden="true">🧾</span>
+                <Icon name="receipt" size={16} />
                 <span>My Order</span>
               </Link>
             </>

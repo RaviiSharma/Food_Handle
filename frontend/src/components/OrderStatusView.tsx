@@ -14,6 +14,7 @@ import { capitalize, formatDateTimeIST, tableLabel } from "@/lib/format";
 import { readStorage } from "@/lib/storage";
 import AlertBanner from "./AlertBanner";
 import CustomerHeader from "./CustomerHeader";
+import Icon from "./Icon";
 import LoadingState from "./LoadingState";
 
 export default function OrderStatusView() {
@@ -129,7 +130,8 @@ export default function OrderStatusView() {
                   <span className="status-card-label">Current status</span>
                   <h2 className={`status-card-title${isCancelled ? " is-cancelled" : ""}`}>
                     <span role="status" aria-live="polite">
-                      {meta?.icon} {capitalize(order.status)}
+                      {meta && <Icon name={meta.icon} size={18} />}{" "}
+                      {capitalize(order.status)}
                     </span>
                   </h2>
                   {meta?.hint && <p className="status-hint-sub">{meta.hint}</p>}
@@ -155,7 +157,7 @@ export default function OrderStatusView() {
                       aria-current={index === currentStep ? "step" : undefined}
                     >
                       <span className="status-dot" aria-hidden="true">
-                        ✓
+                        <Icon name="check" size={13} />
                       </span>
                       <span>{step.label}</span>
                     </li>
@@ -178,7 +180,7 @@ export default function OrderStatusView() {
 
               {isLive && (
                 <p className="status-refresh-note">
-                  <span aria-hidden="true">↻</span> Checks automatically every 5 seconds
+                  <Icon name="refresh" size={14} /> Checks automatically every 5 seconds
                 </p>
               )}
             </section>
@@ -204,7 +206,7 @@ export default function OrderStatusView() {
             </section>
 
             <Link href="/menu" className="btn btn-primary btn-block btn-lg">
-              <span aria-hidden="true">🍴</span> Order More Food
+              <Icon name="utensils" size={17} /> Order More Food
             </Link>
 
             <p className="tracking-footer-note">

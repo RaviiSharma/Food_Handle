@@ -18,6 +18,7 @@ import AlertBanner from "./AlertBanner";
 import CustomerHeader from "./CustomerHeader";
 import DietaryDot from "./DietaryDot";
 import EmptyState from "./EmptyState";
+import Icon from "./Icon";
 import LoadingState from "./LoadingState";
 import QuantityStepper from "./QuantityStepper";
 
@@ -158,20 +159,20 @@ export default function MenuView() {
         <section className="promo-strip" aria-label="Menu highlight">
           <div className="promo-strip-text">
             <h1>
-              <span aria-hidden="true">✨</span> {RESTAURANT.tagline}
+              {RESTAURANT.tagline}
             </h1>
             <p>Handcrafted vegetarian &amp; specialty dishes prepared fresh to order</p>
           </div>
           {qrTable && (
             <div className="table-pill">
-              <span aria-hidden="true">🪑</span> Table {qrTable}
+              <Icon name="table" size={15} /> Table {qrTable}
             </div>
           )}
         </section>
 
         <main id="main-content" className="menu-main">
           <div className="search-wrap">
-            <span className="search-glyph" aria-hidden="true">⌕</span>
+            <Icon className="search-glyph" name="search" size={17} />
             <input
               type="search"
               className="search-input"
@@ -188,7 +189,7 @@ export default function MenuView() {
                 aria-label="Clear search"
                 onClick={() => setSearch("")}
               >
-                ×
+                <Icon name="x" size={15} />
               </button>
             )}
           </div>
@@ -228,7 +229,7 @@ export default function MenuView() {
 
           {visibleItems.length === 0 ? (
             <EmptyState
-              icon="🍽️"
+              icon="utensils"
               title="No food found"
               description={
                 search
@@ -276,7 +277,7 @@ export default function MenuView() {
                           }
                         />
                       ) : (
-                        <span aria-hidden="true">🍽️</span>
+                        <Icon name="utensils" size={24} />
                       )}
                       <DietaryDot type={meta.dietaryType} className="food-diet-badge" />
                       {meta.tag !== "Veg" && (
@@ -326,7 +327,7 @@ export default function MenuView() {
             {formatCurrency(totalAmount)}
           </span>
           <span className="floating-cart-cta">
-            <span aria-hidden="true">🛒</span> View Cart →
+            <Icon name="shoppingCart" size={17} /> View Cart <Icon name="arrowRight" size={16} />
           </span>
         </Link>
       )}

@@ -8,7 +8,7 @@ export default function NotFound() {
       <CustomerHeader backToMenu />
       <main id="main-content" className="narrow-page">
         <EmptyState
-          icon="🍽️"
+          icon="utensils"
           title="Page not found"
           description="The page you are looking for does not exist or may have moved."
           action={

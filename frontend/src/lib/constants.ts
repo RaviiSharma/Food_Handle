@@ -1,4 +1,5 @@
 import type { OrderStatus } from "@/types";
+import type { IconName } from "./iconNames";
 
 export const RESTAURANT = {
   name: "G.VEG",
@@ -32,7 +33,7 @@ export const ORDER_STATUSES: readonly OrderStatus[] = [
 export interface StatusMeta {
   value: OrderStatus;
   label: string;
-  icon: string;
+  icon: IconName;
   hint: string;
   customerMessage: string;
 }
@@ -41,42 +42,42 @@ export const STATUS_META: readonly StatusMeta[] = [
   {
     value: "new",
     label: "New",
-    icon: "🔔",
+    icon: "bell",
     hint: "Order received",
     customerMessage: "Your order has been received.",
   },
   {
     value: "accepted",
     label: "Accepted",
-    icon: "👍",
+    icon: "check",
     hint: "Kitchen has confirmed it",
     customerMessage: "The restaurant has accepted your order.",
   },
   {
     value: "preparing",
     label: "Preparing",
-    icon: "🍳",
+    icon: "chefHat",
     hint: "Being cooked now",
     customerMessage: "Your food is being prepared.",
   },
   {
     value: "ready",
     label: "Ready",
-    icon: "🛎️",
+    icon: "package",
     hint: "Ready to serve",
     customerMessage: "Your order is ready.",
   },
   {
     value: "completed",
     label: "Completed",
-    icon: "✅",
+    icon: "checkCircle",
     hint: "Served to the customer",
     customerMessage: "Your order is complete.",
   },
   {
     value: "cancelled",
     label: "Cancelled",
-    icon: "✖️",
+    icon: "x",
     hint: "Order will not be made",
     customerMessage: "Your order was cancelled.",
   },
